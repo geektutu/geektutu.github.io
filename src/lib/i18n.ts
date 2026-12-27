@@ -26,7 +26,7 @@ const zh = {
   defaultDescription: '把技术文章组织成书的个人技术博客',
   tagline: '把技术文章写成书',
 
-  nav: { home: '首页', books: '书', tags: '标签', search: '搜索', about: '关于' },
+  nav: { home: '首页', books: '书', kb: '知识库', tags: '标签', search: '搜索', about: '关于' },
   langToggle: 'EN',
 
   home: {
@@ -129,7 +129,7 @@ const en: typeof zh = {
   defaultDescription: 'A personal tech blog that turns tutorial articles into readable books',
   tagline: 'Turning articles into books',
 
-  nav: { home: 'Home', books: 'Books', tags: 'Tags', search: 'Search', about: 'About' },
+  nav: { home: 'Home', books: 'Books', kb: 'Knowledge', tags: 'Tags', search: 'Search', about: 'About' },
   langToggle: '中文',
 
   home: {

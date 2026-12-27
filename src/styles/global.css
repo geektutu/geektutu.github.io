@@ -247,6 +247,17 @@
   margin-top: 0;
 }
 
+/* 知识库正文：密集表格在窄屏横向滚动（其余排版沿用 .markdown） */
+.kb-article .markdown table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.kb-article .markdown th,
+.kb-article .markdown td {
+  min-width: 4.5rem;
+}
+
 /* KaTeX 公式内边距 */
 .markdown .katex-display {
   overflow-x: auto;

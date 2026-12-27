@@ -1,0 +1,193 @@
+---
+import KbLayout from '../../../layouts/KbLayout.astro';
+import { getKbMeta, getKbProjects, groupProjects, projectHref } from '../../../lib/kb';
+
+const meta = getKbMeta();
+const projects = await getKbProjects();
+const groups = groupProjects(projects, meta.tracks);
+const languages = [...new Set(projects.map((p) => p.data.language).filter(Boolean))].sort();
+const total = projects.length;
+---
+
+<KbLayout
+  title="项目总览"
+  description={`Agent OS / Agent 文件系统知识库项目总览：${total} 个项目按赛道分组，含 Stars、语言与简介，可筛选排序。`}
+  currentPath="/kb/projects/"
+  breadcrumb={[{ label: '项目总览' }]}
+>
+  <article>
+    <header class="border-b border-line pb-6">
+      <p class="text-xs font-medium uppercase tracking-[0.2em] text-accent">Projects</p>
+      <h1 class="mt-3 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">项目总览</h1>
+      <p class="mt-4 text-base leading-relaxed text-muted">
+        共 {total} 个项目笔记，按赛道分组；支持按赛道、语言与关键词筛选，并按 Stars / 创建日期 / 名称排序。
+      </p>
+    </header>
+
+    <div class="mt-6 grid gap-3 rounded-2xl border border-line bg-paper-soft p-4 sm:grid-cols-2 lg:grid-cols-4 no-print">
+      <label class="flex flex-col gap-1 text-xs text-muted">
+        关键词
+        <input
+          id="project-search"
+          type="search"
+          placeholder="项目名、简介、标签…"
+          class="w-full rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink outline-none transition-colors focus:border-accent/50"
+        />
+      </label>
+      <label class="flex flex-col gap-1 text-xs text-muted">
+        赛道
+        <select id="track-filter" class="rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink outline-none focus:border-accent/50">
+          <option value="">全部赛道</option>
+          {groups.map((g) => <option value={g.name}>{g.name}（{g.projects.length}）</option>)}
+        </select>
+      </label>
+      <label class="flex flex-col gap-1 text-xs text-muted">
+        语言
+        <select id="language-filter" class="rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink outline-none focus:border-accent/50">
+          <option value="">全部语言</option>
+          {languages.map((l) => <option value={l}>{l}</option>)}
+        </select>
+      </label>
+      <label class="flex flex-col gap-1 text-xs text-muted">
+        排序
+        <select id="sort-select" class="rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink outline-none focus:border-accent/50">
+          <option value="stars">Stars 降序</option>
+          <option value="created">创建日期降序</option>
+          <option value="name">名称 A → Z</option>
+        </select>
+      </label>
+    </div>
+    <p id="project-count" class="mt-3 text-xs text-faint">显示 {total} / {total} 个项目</p>
+
+    <div id="project-groups" class="mt-8 space-y-10">
+      {groups.map((group) => (
+        <section id={group.anchor} data-track-section data-track={group.name}>
+          <div class="mb-3 flex items-center gap-3">
+            <h2 class="font-display text-xl font-semibold tracking-tight">{group.name}</h2>
+            <span class="rounded-full bg-surface px-2 py-0.5 text-xs text-muted tabular-nums">{group.projects.length}</span>
+            <span class="h-px flex-1 bg-line"></span>
+          </div>
+          <div class="overflow-x-auto rounded-2xl border border-line">
+            <table class="w-full min-w-[760px] border-collapse text-sm">
+              <thead class="bg-paper-soft text-left text-xs text-muted">
+                <tr>
+                  <th class="px-4 py-3 font-medium">项目</th>
+                  <th class="px-3 py-3 font-medium text-right">Stars</th>
+                  <th class="px-3 py-3 font-medium">创建</th>
+                  <th class="px-3 py-3 font-medium">语言</th>
+                  <th class="px-4 py-3 font-medium">简介</th>
+                </tr>
+              </thead>
+              <tbody>
+                {group.projects.map((p) => (
+                  <tr
+                    data-project-row
+                    data-track={group.name}
+                    data-language={p.data.language || ''}
+                    data-stars={p.data.stars ?? -1}
+                    data-created={p.data.created || ''}
+                    data-name={p.data.title}
+                    data-keywords={`${p.data.title} ${p.data.description} ${p.data.tags.join(' ')} ${p.data.track} ${p.data.language}`.toLowerCase()}
+                    class="border-t border-line align-top transition-colors hover:bg-paper-soft"
+                  >
+                    <td class="px-4 py-3">
+                      <a href={projectHref(p.data.slug)} class="font-medium text-ink transition-colors hover:text-accent">
+                        {p.data.title}
+                      </a>
+                      {p.data.tags.length > 0 && (
+                        <div class="mt-1 flex flex-wrap gap-1 text-[0.68rem] text-faint">
+                          {p.data.tags.slice(0, 3).map((tag) => <span>{tag}</span>)}
+                        </div>
+                      )}
+                    </td>
+                    <td class="px-3 py-3 text-right font-mono text-xs text-muted tabular-nums">
+                      {p.data.stars != null ? p.data.stars : '—'}
+                    </td>
+                    <td class="px-3 py-3 font-mono text-xs text-muted">{p.data.created || '—'}</td>
+                    <td class="px-3 py-3 text-xs text-muted">{p.data.language || '—'}</td>
+                    <td class="px-4 py-3 text-xs leading-relaxed text-muted">{p.data.description}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ))}
+    </div>
+  </article>
+</KbLayout>
+
+<script is:inline>
+  (function () {
+    var search = document.getElementById('project-search');
+    var trackFilter = document.getElementById('track-filter');
+    var langFilter = document.getElementById('language-filter');
+    var sortSelect = document.getElementById('sort-select');
+    var countEl = document.getElementById('project-count');
+    var sections = Array.prototype.slice.call(document.querySelectorAll('[data-track-section]'));
+    var rows = Array.prototype.slice.call(document.querySelectorAll('[data-project-row]'));
+    var total = rows.length;
+    if (!search || !trackFilter || !langFilter || !sortSelect || !countEl) return;
+
+    function sortRows(tbody, mode) {
+      var list = Array.prototype.slice.call(tbody.querySelectorAll('[data-project-row]'));
+      list.sort(function (a, b) {
+        if (mode === 'name') return a.dataset.name.localeCompare(b.dataset.name, 'zh-Hans-CN');
+        if (mode === 'created') {
+          var ca = a.dataset.created || '';
+          var cb = b.dataset.created || '';
+          if (ca === cb) return Number(b.dataset.stars) - Number(a.dataset.stars);
+          if (!ca) return 1;
+          if (!cb) return -1;
+          return cb.localeCompare(ca);
+        }
+        var diff = Number(b.dataset.stars) - Number(a.dataset.stars);
+        if (diff !== 0) return diff;
+        return a.dataset.name.localeCompare(b.dataset.name, 'zh-Hans-CN');
+      });
+      list.forEach(function (row) { tbody.appendChild(row); });
+    }
+
+    function apply() {
+      var term = search.value.trim().toLowerCase();
+      var track = trackFilter.value;
+      var lang = langFilter.value;
+      var mode = sortSelect.value;
+      var visible = 0;
+
+      rows.forEach(function (row) {
+        var ok = true;
+        if (track && row.dataset.track !== track) ok = false;
+        if (lang && row.dataset.language !== lang) ok = false;
+        if (term && row.dataset.keywords.indexOf(term) === -1) ok = false;
+        row.hidden = !ok;
+        if (ok) visible++;
+      });
+
+      sections.forEach(function (section) {
+        var body = section.querySelector('tbody');
+        if (body) sortRows(body, mode);
+        var shown = section.querySelectorAll('[data-project-row]:not([hidden])').length;
+        section.hidden = shown === 0;
+      });
+
+      countEl.textContent = '显示 ' + visible + ' / ' + total + ' 个项目';
+    }
+
+    var params = new URLSearchParams(location.search);
+    var qTrack = params.get('track');
+    if (qTrack && Array.prototype.some.call(trackFilter.options, function (o) { return o.value === qTrack; })) {
+      trackFilter.value = qTrack;
+    }
+    var qLang = params.get('lang');
+    if (qLang && Array.prototype.some.call(langFilter.options, function (o) { return o.value === qLang; })) {
+      langFilter.value = qLang;
+    }
+
+    search.addEventListener('input', apply);
+    trackFilter.addEventListener('change', apply);
+    langFilter.addEventListener('change', apply);
+    sortSelect.addEventListener('change', apply);
+    apply();
+  })();
+</script>

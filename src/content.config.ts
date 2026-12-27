@@ -93,5 +93,36 @@ const postsEn = defineCollection({
   schema: postSchema,
 });
 
+const looseDate = z
+  .union([z.string(), z.date()])
+  .transform((v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v))
+  .optional()
+  .transform((v) => v ?? '');
+
+const kbSchema = z.object({
+  title: z.string(),
+  description: z.string().default(''),
+  kind: z.enum(['topic', 'project', 'paper', 'about']).default('topic'),
+  slug: z.string(),
+  track: z.string().default(''),
+  tags: z.array(z.string()).default([]),
+  stars: z.number().nullable().optional(),
+  created: looseDate,
+  language: z.string().default(''),
+  license: z.string().default(''),
+  url: z.string().default(''),
+  order: z.number().default(0),
+  updated: looseDate,
+});
+
+const kb = defineCollection({
+  loader: glob({
+    base: './kb',
+    pattern: ['topics/*.md', 'projects/*.md', 'papers/*.md', 'README.md', '!projects/README.md'],
+    generateId: ({ entry }) => entry.replace(/\.md$/, ''),
+  }),
+  schema: kbSchema,
+});
+
 // 集合名即键名：posts/books 为中文，posts-en/books-en 为英文（与目录名一致）
-export const collections = { books, posts, 'books-en': booksEn, 'posts-en': postsEn };
+export const collections = { books, posts, 'books-en': booksEn, 'posts-en': postsEn, kb };

@@ -48,6 +48,15 @@ npm run pages # 构建 + 部署到 gh-pages 分支
 - 正文 md（frontmatter 含 `book`，值为书籍 id）→ `src/content/posts/<book id>/`
 - 语言路由：frontmatter `lang: en` 视为英文（`books-en` / `posts-en`），缺省视为中文
 
+## 公开知识库
+
+站点 `/kb/` 为公开知识库（Agent OS / Agent 文件系统 / 执行沙箱 / 推理 OS 等主题）：
+
+- 知识库源内容直接存放在本仓库：笔记在 `kb/`，HTML 演示文稿与原始调研资料在 `public/kb/`。
+- Astro 通过 content collection `kb` 直接读取 `kb/`，无需额外导入/同步脚本；修改 `kb/` 下的 Markdown 后重新构建即可。
+- 机器可读索引端点：`/kb/index.json`；演示文稿：`/kb/slides/agent-os-landscape-2026.html`。
+- 其他 Agent 可直接引用和更新知识库，目录约定与维护规则见 [`kb/AGENTS.md`](kb/AGENTS.md) 与 [`kb/README.md`](kb/README.md)。
+
 站点默认中文，英文页面位于 `/en/` 下，双语共用相同的 slug（`/post/x.html` ↔ `/en/post/x.html`）。
 直接在 `src/content/posts` 下新建 `.md` 文件写独立文章也是没有问题的。
 

@@ -3,7 +3,7 @@ import type { Lang } from '../lib/i18n';
 import { getDict } from '../lib/i18n';
 
 interface Props {
-  active?: 'home' | 'books' | 'tags' | 'search' | 'about';
+  active?: 'home' | 'books' | 'kb' | 'tags' | 'search' | 'about';
   lang: Lang;
   /** 另一语言对应页面的路径；null 表示该页无译文，不渲染切换按钮 */
   alternate?: string | null;
@@ -14,6 +14,7 @@ const t = getDict(lang);
 const nav = [
   { href: `${lang === 'en' ? '/en' : ''}/`, label: t.nav.home, key: 'home' },
   { href: `${lang === 'en' ? '/en' : ''}/books`, label: t.nav.books, key: 'books' },
+  { href: '/kb/', label: t.nav.kb, key: 'kb' },
   { href: `${lang === 'en' ? '/en' : ''}/tags`, label: t.nav.tags, key: 'tags' },
   { href: `${lang === 'en' ? '/en' : ''}/search`, label: t.nav.search, key: 'search' },
   { href: `${lang === 'en' ? '/en' : ''}/about`, label: t.nav.about, key: 'about' },

@@ -42,6 +42,25 @@ const featured = books.filter((b) => b.data.featured);
     </section>
   )}
 
+  <!-- 公开知识库 -->
+  <section class="mx-auto max-w-6xl px-5 pt-4">
+    <a
+      href="/kb/"
+      class="group flex flex-col gap-3 rounded-2xl border border-line bg-paper-soft p-5 transition-all hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-md sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+    >
+      <div>
+        <p class="text-xs font-medium uppercase tracking-[0.2em] text-accent">Knowledge Base · 公开知识库</p>
+        <h2 class="mt-2 font-display text-xl font-semibold tracking-tight transition-colors group-hover:text-accent">
+          Agent OS / Agent 文件系统知识库
+        </h2>
+        <p class="mt-1.5 text-sm leading-relaxed text-muted">
+          45 个项目笔记、6 篇主题长文、论文索引，以及 31 页单文件 HTML PPT 演示文稿。
+        </p>
+      </div>
+      <span class="shrink-0 text-sm text-accent opacity-80 transition-opacity group-hover:opacity-100">进入知识库 →</span>
+    </a>
+  </section>
+
   <!-- 最新文章 -->
   <section class="mx-auto max-w-6xl px-5 py-12">
     <div class="mb-6 flex items-end justify-between">

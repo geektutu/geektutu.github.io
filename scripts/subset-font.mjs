@@ -21,7 +21,10 @@ async function listMarkdown(dir) {
   return out;
 }
 
-const files = await listMarkdown(join(root, 'src/content'));
+const files = [
+  ...(await listMarkdown(join(root, 'src/content'))),
+  ...(await listMarkdown(join(root, 'kb'))),
+];
 const used = new Set();
 for (const f of files) {
   const text = await readFile(f, 'utf8');

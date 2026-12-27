@@ -12,6 +12,11 @@ Manage the background server with `astro dev stop`, `astro dev status`, and `ast
 
 Commit messages must be written in English.
 
+## Knowledge Base
+
+The public knowledge base lives in `kb/` (notes) and `public/kb/` (HTML slides and raw research data).
+See `kb/AGENTS.md` for conventions; other agents may read and update it directly.
+
 ## Documentation
 
 Full documentation: https://docs.astro.build

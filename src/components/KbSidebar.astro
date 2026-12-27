@@ -1,0 +1,132 @@
+---
+import { groupProjects, kbHref, topicHref, projectHref, type KbEntry, type KbTrack } from '../lib/kb';
+
+interface Props {
+  topics: KbEntry[];
+  projects: KbEntry[];
+  tracks: KbTrack[];
+  currentPath?: string;
+}
+
+const { topics, projects, tracks, currentPath = '' } = Astro.props;
+const groups = groupProjects(projects, tracks);
+const isActive = (href: string) => currentPath === href;
+const activeProjectTrack = projects.find((p) => isActive(projectHref(p.data.slug)))?.data.track;
+
+const topLink = (href: string, label: string) => ({
+  href,
+  label,
+  active: isActive(href),
+});
+---
+
+<nav class="book-toc px-5 pb-6 pt-5 text-sm" aria-label="知识库导航" data-pagefind-ignore="all">
+  <a href="/kb/" class="group block">
+    <p class="text-[0.65rem] font-medium uppercase tracking-[0.25em] text-faint">Knowledge Base</p>
+    <p class="mt-1.5 font-display text-base font-semibold leading-snug text-ink transition-colors group-hover:text-accent">
+      Agent OS 知识库
+    </p>
+  </a>
+
+  <div class="mt-4 h-px bg-line" aria-hidden="true"></div>
+
+  <ul class="mt-3 space-y-1">
+    {[topLink('/kb/', '总览'), topLink('/kb/projects/', '项目总览'), topLink('/kb/papers/', '论文索引'), topLink('/kb/slides/', '演示文稿'), topLink('/kb/research/', '原始资料'), topLink('/kb/about/', '知识库说明')].map(
+      (item) => (
+        <li>
+          <a
+            href={item.href}
+            class:list={[
+              'toc-link block rounded-lg px-2.5 py-1.5 text-[0.9rem] leading-relaxed',
+              item.active
+                ? 'bg-accent-soft font-medium text-accent shadow-[inset_2px_0_0_var(--accent)]'
+                : 'text-ink/85 hover:bg-surface hover:text-ink',
+            ]}
+            aria-current={item.active ? 'page' : undefined}
+          >
+            {item.label}
+          </a>
+        </li>
+      )
+    )}
+  </ul>
+
+  <section class="mt-5">
+    <div class="mb-1.5 flex items-center gap-2 px-2.5">
+      <span class="h-[2px] w-3.5 shrink-0 rounded-full bg-accent/70" aria-hidden="true"></span>
+      <span class="font-display text-[0.85rem] font-semibold tracking-wide text-ink">主题笔记</span>
+    </div>
+    <ul class="space-y-0.5">
+      {topics.map((topic) => {
+        const href = topicHref(topic.data.slug);
+        const active = isActive(href);
+        return (
+          <li>
+            <a
+              href={href}
+              class:list={[
+                'toc-link block rounded-lg py-1.5 pr-2 pl-7 text-[0.86rem] leading-relaxed',
+                active
+                  ? 'bg-accent-soft font-medium text-accent shadow-[inset_2px_0_0_var(--accent)]'
+                  : 'text-ink/85 hover:bg-surface hover:text-ink',
+              ]}
+              aria-current={active ? 'page' : undefined}
+            >
+              {topic.data.title}
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  </section>
+
+  <section class="mt-5">
+    <details open={Boolean(activeProjectTrack) || undefined}>
+      <summary class="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2.5 py-1.5 text-[0.85rem] font-semibold tracking-wide text-ink hover:bg-surface">
+        <span class="h-[2px] w-3.5 shrink-0 rounded-full bg-accent/70" aria-hidden="true"></span>
+        项目笔记
+        <span class="ml-auto text-xs font-normal text-faint">{projects.length}</span>
+      </summary>
+      <div class="mt-1.5 space-y-1.5 pl-2.5">
+        {groups.map((group) => {
+          const groupHasActive = group.name === activeProjectTrack;
+          return (
+            <details open={groupHasActive || undefined}>
+              <summary class="flex cursor-pointer list-none items-center gap-1.5 rounded-md px-2 py-1 text-[0.82rem] text-muted hover:bg-surface hover:text-ink">
+                <span class="min-w-0 flex-1">{group.name}</span>
+                <span class="shrink-0 text-[0.7rem] text-faint">{group.projects.length}</span>
+              </summary>
+              <ul class="mb-1.5 mt-0.5 space-y-0.5 border-l border-line pl-2.5">
+                {group.projects.map((project) => {
+                  const href = projectHref(project.data.slug);
+                  const active = isActive(href);
+                  return (
+                    <li>
+                      <a
+                        href={href}
+                        class:list={[
+                          'toc-link block rounded-md py-1 pr-2 pl-2 text-[0.82rem] leading-snug',
+                          active
+                            ? 'bg-accent-soft font-medium text-accent shadow-[inset_2px_0_0_var(--accent)]'
+                            : 'text-ink/75 hover:bg-surface hover:text-ink',
+                        ]}
+                        aria-current={active ? 'page' : undefined}
+                      >
+                        {project.data.title}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+          );
+        })}
+      </div>
+    </details>
+  </section>
+
+  <div class="mt-6 flex items-center justify-between border-t border-line px-2.5 pt-4 text-xs text-faint">
+    <a href="/" class="transition-colors hover:text-accent">← 返回博客</a>
+    <a href={kbHref('index.json')} class="font-mono transition-colors hover:text-accent">index.json</a>
+  </div>
+</nav>
