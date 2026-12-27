@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linux 冷内存观测：从“看起来冷”到可行动归因</title>
+<style>
+:root{
+  --bg:#05070f; --panel:rgba(255,255,255,.045); --line:rgba(255,255,255,.1);
+  --text:#e9eefb; --muted:#93a2c0; --dim:#64748b;
+  --cyan:#22d3ee; --violet:#a78bfa; --amber:#fbbf24; --rose:#fb7185; --lime:#a3e635; --blue:#60a5fa;
+  --mono:"JetBrains Mono","SFMono-Regular",Consolas,monospace;
+  --sans:"Inter","SF Pro Display","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+body{background:radial-gradient(1000px 600px at 85% -10%,rgba(34,211,238,.09),transparent 60%),radial-gradient(800px 500px at -10% 110%,rgba(167,139,250,.08),transparent 60%)}
+.deck{height:100%;display:flex;align-items:center;justify-content:center}
+.slide{display:none;width:min(94vw,1200px);max-height:92vh;padding:clamp(22px,4vw,52px);background:var(--panel);border:1px solid var(--line);border-radius:22px}
+.slide.active{display:flex;flex-direction:column;gap:clamp(10px,2vh,22px)}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan)}
+h1{font-size:clamp(30px,4.6vw,56px);line-height:1.12;letter-spacing:-.02em}
+h2{font-size:clamp(22px,3vw,36px);line-height:1.2;letter-spacing:-.01em}
+.sub{font-size:clamp(14px,1.7vw,20px);color:var(--muted);line-height:1.6}
+p,li{font-size:clamp(13px,1.55vw,18px);line-height:1.62}
+ul{display:flex;flex-direction:column;gap:8px;padding-left:1.1em}
+li::marker{color:var(--cyan)}
+b,strong{color:#fff}
+code{font-family:var(--mono);font-size:.9em;color:var(--cyan);background:rgba(34,211,238,.08);padding:1px 6px;border-radius:6px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.grid.two{grid-template-columns:repeat(2,1fr)}
+.card{padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.025)}
+.card h3{font-size:clamp(15px,1.5vw,19px);margin-bottom:6px;color:#fff}
+.card p{font-size:clamp(12px,1.25vw,15px);color:var(--muted);line-height:1.55}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;letter-spacing:.06em;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-bottom:4px}
+.accent-cyan{color:var(--cyan)}.accent-violet{color:var(--violet)}.accent-amber{color:var(--amber)}.accent-rose{color:var(--rose)}.accent-lime{color:var(--lime)}
+.flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-family:var(--mono);font-size:clamp(11px,1.2vw,14px);color:var(--muted)}
+.flow span{padding:7px 11px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.025)}
+.flow i{color:var(--dim);font-style:normal}
+.metric{font-family:var(--mono);font-size:clamp(20px,2.8vw,34px);color:var(--cyan);letter-spacing:-.02em}
+.footer{margin-top:auto;display:flex;justify-content:space-between;gap:12px;font-family:var(--mono);font-size:11px;color:var(--dim)}
+table{width:100%;border-collapse:collapse;font-size:clamp(12px,1.3vw,15px)}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-family:var(--mono);font-size:.82em;letter-spacing:.04em}
+.nav{position:fixed;right:16px;bottom:12px;font-family:var(--mono);font-size:11px;color:var(--dim);display:flex;gap:10px;align-items:center}
+.nav button{background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:3px 8px;cursor:pointer}
+@media print{body{overflow:visible}.slide{display:flex!important;break-after:page;max-height:none;border:none}.nav{display:none}}
+</style>
+</head>
+<body>
+<div class="deck">
+  <section class="slide active">
+    <div class="kicker">Linux Observability · 2026-12-27</div>
+    <h1>Linux 冷内存观测<br><span class="accent-cyan">从“看起来冷”到可行动归因</span></h1>
+    <p class="sub">测量冷页，更要测量归因。三个问题缺一不可：<b>访问增量</b> × <b>地址归属</b> × <b>分配归属</b>。</p>
+    <div class="flow"><span>Idle Page Tracking</span><i>精确逐页</i><span>DAMON</span><i>低开销初筛</i><span>eBPF ledger</span><i>线程/大小/栈</i><span>first-touch</span><i>跨线程触达</i><span>MGLRU 代龄</span><i>分层老化</i></div>
+    <div class="footer"><span>coldmem / Linux 6.6 / eBPF</span><span>按 ← → 翻页</span></div>
+  </section>
+
+  <section class="slide">
+    <div class="kicker">01 · 为什么难</div>
+    <h2>快照有占用，没有“有没有被访问”</h2>
+    <div class="grid">
+      <div class="card"><h3>RSS / smaps 不够</h3><p>只说明现在占了多少，不说明窗口内是否用过；占用大 ≠ 冷。</p></div>
+      <div class="card"><h3>perf 采样不能证明冷</h3><p>看到 hot 可以证明热；没采到 ≠ 没访问，稀有访问最容易误判。</p></div>
+      <div class="card"><h3>A-bit 是廉价证据</h3><p>PTE Accessed bit 可看全量“访问过”，但清/读会干扰回收与 NUMA。</p></div>
+    </div>
+    <p class="sub">解法不是万能工具，而是<b>分层测量</b>：精确冷页判定 + 大规模初筛 + 可审计的归因账本。</p>
+    <div class="footer"><span>测冷页，先定义口径</span><span>02 / 08</span></div>
+  </section>
+
+  <section class="slide">
+    <div class="kicker">02 · 内核信号</div>
+    <h2>Idle Page Tracking 精确，DAMON 有界，不能同跑</h2>
+    <table>
+      <tr><th></th><th>Idle Page Tracking</th><th>DAMON</th><th>clear_refs + smaps</th></tr>
+      <tr><td><b>粒度</b></td><td>逐页 4K（THP 按 head）</td><td>自适应区域采样</td><td>VMA 级</td></tr>
+      <tr><td><b>开销</b></td><td>标记/读取遍历目标页表</td><td>与 region 数相关、有界</td><td>遍历页表，粗</td></tr>
+      <tr><td><b>用途</b></td><td><b>最终精确结论</b></td><td>大内存初筛/降级</td><td>旧内核兜底</td></tr>
+      <tr><td><b>限制</b></td><td>用户 LRU 页；需 CAP_SYS_ADMIN；标记边界</td><td>假冷（稀有访问漏采）；区域近似</td><td>无逐页/区域信息</td></tr>
+    </table>
+    <p class="sub"><b>互斥：</b>DAMON 与 idle tracking 都清 A-bit，必须串行：DAMON 初筛 → 停 → idle 复核。</p>
+    <div class="footer"><span>口径：cold = 标记后未被访问</span><span>03 / 08</span></div>
+  </section>
+
+  <section class="slide">
+    <div class="kicker">03 · 归因</div>
+    <h2>线程没有内存所有权，存量无法事后回溯</h2>
+    <div class="grid two">
+      <div class="card"><h3 class="accent-cyan">分配者线程</h3><p>malloc/mmap 调用线程；必须在分配发生<b>前</b>挂载 agent / 托管启动。</p></div>
+      <div class="card"><h3 class="accent-violet">首次触达线程</h3><p>第一次 page fault 的线程；kprobe <code>handle_mm_fault</code>，可与分配者不同。</p></div>
+    </div>
+    <ul>
+      <li><b>eBPF 账本：</b>raw_tp <code>mmap/munmap/brk</code> + uprobe <code>malloc/free</code> + ringbuf + BPF 端 tgid/cgroup filter。</li>
+      <li><b>不可得就标 <code>unknown</code>：</b>不用当前 VMA/线程猜；报告带 <code>owner_source</code> 置信标签。</li>
+      <li><b>free 必须扣减：</b>munmap 做 free-range 切分，free(ptr) 删精确分配；活跃账本才可信。</li>
+    </ul>
+    <div class="footer"><span>归因是行动力的来源</span><span>04 / 08</span></div>
+  </section>
+
+  <section class="slide">
+    <div class="kicker">04 · MGLRU 启发 · 代龄</div>
+    <h2>二元 cold bit → 有界代龄</h2>
+    <div class="flow"><span>round 1</span><i>→</i><span>mark idle + wait</span><i>→</i><span>read A-bit</span><i>→</i><span>访问：gen=0</span><i>/</i><span>未访问：gen++</span></div>
+    <div class="grid">
+      <div class="card"><h3>有界状态</h3><p><code>cold_generation</code> 0..4，无需逐页时间戳/无限历史；out 输出 <code>by_generation</code> 与每项代分布。</p></div>
+      <div class="card"><h3>aging ≠ action</h3><p>代龄只是置信度分层；是否 trim/GC/收缩池交给应用和内存压力决定。</p></div>
+      <div class="card"><h3>不直接读 MGLRU</h3><p>它的代随回收压力推进，不是墙钟；无稳定 ABI、无进程/线程归因、共用 A-bit。</p></div>
+    </div>
+    <p class="sub">下一步：借鉴 MGLRU 选择性扫描，只检查最老代；当前 idle API 需先同步旧代状态，不能简单 test-and-clear。</p>
+    <div class="footer"><span>cold_generation 已落地：--rounds N</span><span>05 / 08</span></div>
+  </section>
+
+  <section class="slide">
+    <div class="kicker">05 · 报告</div>
+    <h2>可审计：冷字节 + 代龄 + 归因 + first-touch</h2>
+    <div class="grid">
+      <div class="card"><span class="tag">总体</span><div class="metric">132.49 / 164.55 MiB</div><p><b>80.5%</b> cold，32.06 MiB warm；<code>non_lru=2</code> 排除。</p></div>
+      <div class="card"><span class="tag">代龄</span><div class="metric">gen0 32.06 · gen4 132.49</div><p>4 轮 × 2.5s；mixed 32MiB 拆成 gen0/gen4 各 16MiB。</p></div>
+      <div class="card"><span class="tag">归因</span><div class="metric">eBPF-ledger</div><p>alloc-cold 64M、alloc-malloc 4M、alloc-brk 8M 均可定位线程/大小/age/stack。</p></div>
+    </div>
+    <p class="sub"><b>跨线程：</b>alloc-cross 分配 16MiB，<code>first_touch</code> = touch-cross 16MiB；分配与首次触达分开列，不混淆。</p>
+    <p class="sub"><b>临时分配：</b>4MiB mmap+munmap、2MiB malloc+free 均从活跃账本移除。</p>
+    <div class="footer"><span>JSON schema 0.2 / docs/report-format.md</span><span>06 / 08</span></div>
+  </section>
+
+  <section class="slide">
+    <div class="kicker">06 · 验证与踩坑</div>
+    <h2>合成 ground truth + 自编 6.6 测试内核</h2>
+    <div class="grid two">
+      <div class="card"><h3>验证方法</h3><p>QEMU arm64 + HVF；自编 Linux 6.6 打开 IDLE_PAGE_TRACKING / DAMON / PAGE_OWNER / BTF；负载含 cold/hot/mixed/file/shared/brk/malloc/free/cross。</p></div>
+      <div class="card"><h3>发行版内核不可假设</h3><p>Alpine 6.6.134 官方内核 IDLE_PAGE_TRACKING=n、DAMON=n；先 doctor 探测再降级。</p></div>
+    </div>
+    <ul>
+      <li><b>eBPF 坑：</b>ringbuf <code>hdr->len</code> 是数据长度，消费需 <code>round_up(len+8,8)</code>；arm64 用户地址高位为 1，不能用有符号 <code>ret&lt;=0</code> 判错。</li>
+      <li><b>语义坑：</b><code>brk(0)</code> 是查询，需基线；malloc pending map 必须与 syscall pending map 分开；<code>BPF_F_REUSE_STACKID</code> 防栈表碰撞。</li>
+      <li><b>口径坑：</b>THP 只记 head idle 位；idle 标记有时延；共享页按 PFN 去重。</li>
+    </ul>
+    <div class="footer"><span>先证明口径，再相信数字</span><span>07 / 08</span></div>
+  </section>
+
+  <section class="slide">
+    <div class="kicker">07 · 边界与下一步</div>
+    <h2>先测量，再归因；先老化，再行动</h2>
+    <div class="grid two">
+      <div class="card"><h3>当前覆盖</h3><p>用户态内存；独占匿名页 > 部分冷大分配 > 共享/文件页；默认只读，不自动 madvise/pageout。</p></div>
+      <div class="card"><h3>仍待生产化</h3><p>realloc/calloc/new 与 libc 内部 malloc；first-touch map 容量/开销；cgroup v1/路径解析；THP 展开；选择性最老代扫描；大规模基准。</p></div>
+    </div>
+    <p class="sub">一句话：<b>冷内存不是一个位，而是“访问增量 × 地址 × 分配 × 代龄”的可审计组合。</b></p>
+    <div class="footer"><span>Linux 冷内存观测 · 2026-12-27</span><span>08 / 08</span></div>
+  </section>
+</div>
+<div class="nav">
+  <button id="prev">←</button><span id="counter">1 / 8</span><button id="next">→</button>
+</div>
+<script>
+const slides=[...document.querySelectorAll('.slide')];
+let i=0;
+function show(n){i=Math.max(0,Math.min(slides.length-1,n));slides.forEach((s,k)=>s.classList.toggle('active',k===i));document.getElementById('counter').textContent=(i+1)+' / '+slides.length;}
+document.getElementById('prev').onclick=()=>show(i-1);
+document.getElementById('next').onclick=()=>show(i+1);
+addEventListener('keydown',e=>{
+  if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){e.preventDefault();show(i+1);}
+  if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();show(i-1);}
+  if(e.key==='Home')show(0);
+  if(e.key==='End')show(slides.length-1);
+});
+show(0);
+</script>
+</body>
+</html>

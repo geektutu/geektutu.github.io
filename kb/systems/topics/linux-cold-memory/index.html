@@ -1,0 +1,175 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Linux 冷内存观测：测量冷页，更要测量归因 · 极客兔兔</title><meta name="description" content="Idle Page Tracking、DAMON 与 eBPF 归因的分工、陷阱与验证方法"><link rel="canonical" href="https://geektutu.com/kb/systems/topics/linux-cold-memory/"><link rel="alternate" type="application/rss+xml" title="极客兔兔" hreflang="zh-CN" href="https://geektutu.com/feed.xml"><link rel="alternate" type="application/rss+xml" title="极客兔兔" hreflang="en" href="https://geektutu.com/en/feed.xml"><link rel="sitemap" type="application/xml" href="https://geektutu.com/sitemap-index.xml"><!-- Open Graph --><meta property="og:site_name" content="极客兔兔"><meta property="og:type" content="article"><meta property="og:title" content="Linux 冷内存观测：测量冷页，更要测量归因 · 极客兔兔"><meta property="og:description" content="Idle Page Tracking、DAMON 与 eBPF 归因的分工、陷阱与验证方法"><meta property="og:url" content="https://geektutu.com/kb/systems/topics/linux-cold-memory/"><meta property="og:image" content="https://geektutu.com/og-default.png"><meta property="og:image:alt" content="Linux 冷内存观测：测量冷页，更要测量归因 · 极客兔兔"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:locale" content="zh_CN"><meta property="article:modified_time" content="2026-12-27"><!-- Twitter --><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Linux 冷内存观测：测量冷页，更要测量归因 · 极客兔兔"><meta name="twitter:description" content="Idle Page Tracking、DAMON 与 eBPF 归因的分工、陷阱与验证方法"><meta name="twitter:image" content="https://geektutu.com/og-default.png"><!-- 结构化数据：全站 WebSite，子页面通过 head slot 追加 --><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"极客兔兔","alternateName":"Geektutu","url":"https://geektutu.com/","inLanguage":"zh-CN","potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://geektutu.com/search/?q={search_term_string}"},"query-input":"required name=search_term_string"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://geektutu.com/"},{"@type":"ListItem","position":2,"name":"知识库","item":"https://geektutu.com/kb/"},{"@type":"ListItem","position":3,"name":"系统与可观测性","item":"https://geektutu.com/kb/systems/"},{"@type":"ListItem","position":4,"name":"主题笔记","item":"https://geektutu.com/kb/systems/#topics"},{"@type":"ListItem","position":5,"name":"Linux 冷内存观测：测量冷页，更要测量归因"}]}</script><link rel="icon" type="image/png" href="/icon.png"><link rel="preload" href="/fonts/literata-latin-subset.woff2" as="font" type="font/woff2" crossorigin><!-- 内联防 FOUC：首帧前应用主题 --><script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('theme');
+          var dark = stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (dark) document.documentElement.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script><!-- 语言偏好：手动切换过的语言优先（记录于 localStorage），否则按浏览器语言跳转；爬虫不跳转 --><script>(function(){const lang = "zh";
+const alternatePath = null;
+
+      (function () {
+        var KEY = 'lang';
+        // 委托监听切换按钮的点击，模块脚本加载前也能记录
+        document.addEventListener(
+          'click',
+          function (e) {
+            var a = e.target instanceof Element ? e.target.closest('a[data-lang-toggle]') : null;
+            if (a) {
+              try {
+                localStorage.setItem(KEY, a.getAttribute('data-lang-toggle') || '');
+              } catch (err) {}
+            }
+          },
+          true
+        );
+        // 当前页无另一语言版本时不跳转
+        if (!alternatePath) return;
+        var stored = null;
+        try {
+          stored = localStorage.getItem(KEY);
+        } catch (err) {}
+        if (stored === 'zh' || stored === 'en') {
+          if (stored !== lang) location.replace(alternatePath + location.search + location.hash);
+          return;
+        }
+        // 爬虫不跳转，避免影响 SEO
+        if (/bot|crawl|spider|slurp|baidu|yandex|duckduck/i.test(navigator.userAgent)) return;
+        var first = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+        var want = /^zh/i.test(first) ? 'zh' : 'en';
+        if (want !== lang) location.replace(alternatePath + location.search + location.hash);
+      })();
+    })();</script><link rel="stylesheet" href="/_astro/Layout.NyhHkQsQ.css"></head><body class="min-h-screen relative"><div class="paper-grain" aria-hidden="true"></div><div class="relative z-10 flex min-h-screen flex-col"><header class="sticky top-0 z-40 border-b border-line bg-paper/85 backdrop-blur no-print"><div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-5"><a href="/" class="group flex items-center gap-2.5"><span class="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-surface ring-1 ring-line"><img src="/icon.png" alt="" width="32" height="32" class="h-full w-full object-cover"></span><span class="font-display text-xl font-semibold tracking-tight transition-colors group-hover:text-accent">极客兔兔</span></a><div class="flex items-center gap-2"><nav class="hidden items-center gap-2 sm:flex" aria-label="主导航"><a href="/" class="rounded-full px-3 py-1.5 text-sm transition-colors text-muted hover:text-ink hover:bg-surface">首页</a><a href="/books" class="rounded-full px-3 py-1.5 text-sm transition-colors text-muted hover:text-ink hover:bg-surface">书</a><a href="/kb/" class="rounded-full px-3 py-1.5 text-sm transition-colors bg-accent text-white">知识库</a><a href="/tags" class="rounded-full px-3 py-1.5 text-sm transition-colors text-muted hover:text-ink hover:bg-surface">标签</a><a href="/search" class="rounded-full px-3 py-1.5 text-sm transition-colors text-muted hover:text-ink hover:bg-surface">搜索</a><a href="/about" class="rounded-full px-3 py-1.5 text-sm transition-colors text-muted hover:text-ink hover:bg-surface">关于</a></nav><button id="theme-toggle" type="button" aria-label="切换深色模式" class="ml-1 inline-flex h-9 w-9 items-center justify-center rounded-full border border-line text-muted transition-colors hover:text-accent hover:border-accent/40"><svg id="icon-sun" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden dark:block"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg><svg id="icon-moon" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="block dark:hidden"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button></div></div></header><main class="flex-1"><div class="mx-auto max-w-6xl px-5 py-8 lg:py-10"><nav class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-faint no-print" aria-label="面包屑" data-pagefind-ignore="all"><a href="/" class="transition-colors hover:text-accent">首页</a><span aria-hidden="true">/</span><a href="/kb/" class="transition-colors hover:text-accent">知识库</a><span aria-hidden="true">/</span><a href="/kb/systems/" class="transition-colors hover:text-accent">系统与可观测性</a><span aria-hidden="true">/</span><a href="/kb/systems/#topics" class="transition-colors hover:text-accent">主题笔记</a><span aria-hidden="true">/</span><span class="text-muted" aria-current="page">Linux 冷内存观测：测量冷页，更要测量归因</span></nav><div class="mt-6 grid grid-cols-1 lg:grid-cols-[260px_1fr] lg:gap-10"><aside class="no-print hidden lg:sticky lg:top-20 lg:block lg:self-start"><div class="rounded-2xl border border-line bg-paper-soft"><div class="book-toc-scroll relative lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto"><nav class="book-toc px-5 pb-6 pt-5 text-sm" aria-label="系统知识库导航" data-pagefind-ignore="all"><a href="/kb/systems/" class="group block"><p class="text-[0.65rem] font-medium uppercase tracking-[0.25em] text-faint">Systems Knowledge Base</p><p class="mt-1.5 font-display text-base font-semibold leading-snug text-ink transition-colors group-hover:text-accent">系统与可观测性知识库</p></a><div class="mt-4 h-px bg-line" aria-hidden="true"></div><ul class="mt-3 space-y-1"><li><a href="/kb/systems/" class="toc-link block rounded-lg px-2.5 py-1.5 text-[0.9rem] leading-relaxed text-ink/85 hover:bg-surface hover:text-ink">总览</a></li><li><a href="/kb/systems/slides/" class="toc-link block rounded-lg px-2.5 py-1.5 text-[0.9rem] leading-relaxed text-ink/85 hover:bg-surface hover:text-ink">演示文稿</a></li><li><a href="/kb/systems/about/" class="toc-link block rounded-lg px-2.5 py-1.5 text-[0.9rem] leading-relaxed text-ink/85 hover:bg-surface hover:text-ink">知识库说明</a></li></ul><section class="mt-5"><div class="mb-1.5 flex items-center gap-2 px-2.5"><span class="h-[2px] w-3.5 shrink-0 rounded-full bg-accent/70" aria-hidden="true"></span><span class="font-display text-[0.85rem] font-semibold tracking-wide text-ink">主题笔记</span></div><ul class="space-y-0.5"><li><a href="/kb/systems/topics/linux-cold-memory/" class="toc-link block rounded-lg py-1.5 pr-2 pl-7 text-[0.86rem] leading-relaxed bg-accent-soft font-medium text-accent shadow-[inset_2px_0_0_var(--accent)]" aria-current="page">Linux 冷内存观测：测量冷页，更要测量归因</a></li></ul></section><div class="mt-6 space-y-2 border-t border-line px-2.5 pt-4 text-xs text-faint"><div class="flex items-center justify-between gap-2"><a href="/kb/" class="transition-colors hover:text-accent">← 知识库总入口</a><a href="/kb/agent-os/" class="transition-colors hover:text-accent">Agent OS 子库 →</a></div><div class="flex items-center justify-between gap-2"><a href="/kb/systems/index.json" class="font-mono transition-colors hover:text-accent">index.json</a></div></div></nav></div></div></aside><div class="min-w-0"><details class="mb-6 rounded-2xl border border-line bg-paper-soft lg:hidden no-print"><summary class="cursor-pointer list-none px-4 py-3 text-sm font-medium text-ink">知识库目录</summary><div class="book-toc-scroll max-h-[70vh] overflow-y-auto border-t border-line"><nav class="book-toc px-5 pb-6 pt-5 text-sm" aria-label="系统知识库导航" data-pagefind-ignore="all"><a href="/kb/systems/" class="group block"><p class="text-[0.65rem] font-medium uppercase tracking-[0.25em] text-faint">Systems Knowledge Base</p><p class="mt-1.5 font-display text-base font-semibold leading-snug text-ink transition-colors group-hover:text-accent">系统与可观测性知识库</p></a><div class="mt-4 h-px bg-line" aria-hidden="true"></div><ul class="mt-3 space-y-1"><li><a href="/kb/systems/" class="toc-link block rounded-lg px-2.5 py-1.5 text-[0.9rem] leading-relaxed text-ink/85 hover:bg-surface hover:text-ink">总览</a></li><li><a href="/kb/systems/slides/" class="toc-link block rounded-lg px-2.5 py-1.5 text-[0.9rem] leading-relaxed text-ink/85 hover:bg-surface hover:text-ink">演示文稿</a></li><li><a href="/kb/systems/about/" class="toc-link block rounded-lg px-2.5 py-1.5 text-[0.9rem] leading-relaxed text-ink/85 hover:bg-surface hover:text-ink">知识库说明</a></li></ul><section class="mt-5"><div class="mb-1.5 flex items-center gap-2 px-2.5"><span class="h-[2px] w-3.5 shrink-0 rounded-full bg-accent/70" aria-hidden="true"></span><span class="font-display text-[0.85rem] font-semibold tracking-wide text-ink">主题笔记</span></div><ul class="space-y-0.5"><li><a href="/kb/systems/topics/linux-cold-memory/" class="toc-link block rounded-lg py-1.5 pr-2 pl-7 text-[0.86rem] leading-relaxed bg-accent-soft font-medium text-accent shadow-[inset_2px_0_0_var(--accent)]" aria-current="page">Linux 冷内存观测：测量冷页，更要测量归因</a></li></ul></section><div class="mt-6 space-y-2 border-t border-line px-2.5 pt-4 text-xs text-faint"><div class="flex items-center justify-between gap-2"><a href="/kb/" class="transition-colors hover:text-accent">← 知识库总入口</a><a href="/kb/agent-os/" class="transition-colors hover:text-accent">Agent OS 子库 →</a></div><div class="flex items-center justify-between gap-2"><a href="/kb/systems/index.json" class="font-mono transition-colors hover:text-accent">index.json</a></div></div></nav></div></details><article class="kb-article"><header class="border-b border-line pb-6"><p class="text-xs font-medium uppercase tracking-[0.2em] text-accent">Topic<span class="text-faint"> · 系统可观测性</span></p><h1 class="mt-3 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">Linux 冷内存观测：测量冷页，更要测量归因</h1><p class="mt-4 text-base leading-relaxed text-muted">Idle Page Tracking、DAMON 与 eBPF 归因的分工、陷阱与验证方法</p><p class="mt-4 text-xs text-faint">更新于 <time datetime="2026-12-27">2026-12-27</time></p></header><div class="mt-8"><nav class="rounded-2xl border border-line bg-paper-soft p-4 no-print" aria-label="本章目录"><p class="mb-2 text-[0.7rem] font-medium uppercase tracking-widest text-faint">本章目录</p><ul id="section-toc" class="space-y-1.5 text-sm"><li style="padding-left:0rem"><a href="#1-为什么冷内存难测" class="toc-link block text-muted" data-toc-depth="2">1. 为什么冷内存难测</a></li><li style="padding-left:0rem"><a href="#2-两个内核机制的分工" class="toc-link block text-muted" data-toc-depth="2">2. 两个内核机制的分工</a></li><li style="padding-left:0.9rem"><a href="#idle-page-tracking精确逐页" class="toc-link block text-muted" data-toc-depth="3">Idle Page Tracking：精确逐页</a></li><li style="padding-left:0.9rem"><a href="#damon有界开销的区域采样" class="toc-link block text-muted" data-toc-depth="3">DAMON：有界开销的区域采样</a></li><li style="padding-left:0.9rem"><a href="#clear_refs--smaps最后兜底" class="toc-link block text-muted" data-toc-depth="3">clear_refs + smaps：最后兜底</a></li><li style="padding-left:0rem"><a href="#3-归因才是行动力的来源" class="toc-link block text-muted" data-toc-depth="2">3. 归因才是行动力的来源</a></li><li style="padding-left:0.9rem"><a href="#核心认知线程没有内存所有权" class="toc-link block text-muted" data-toc-depth="3">核心认知：线程没有内存所有权</a></li><li style="padding-left:0.9rem"><a href="#账本设计要点" class="toc-link block text-muted" data-toc-depth="3">账本设计要点</a></li><li style="padding-left:0.9rem"><a href="#ebpf-实现思路与踩坑" class="toc-link block text-muted" data-toc-depth="3">eBPF 实现思路与踩坑</a></li><li style="padding-left:0rem"><a href="#4-验证方法合成负载--自编测试内核" class="toc-link block text-muted" data-toc-depth="2">4. 验证方法：合成负载 + 自编测试内核</a></li><li style="padding-left:0.9rem"><a href="#测试内核必须自己确认配置" class="toc-link block text-muted" data-toc-depth="3">测试内核必须自己确认配置</a></li><li style="padding-left:0.9rem"><a href="#合成负载要覆盖的不是正常冷热" class="toc-link block text-muted" data-toc-depth="3">合成负载要覆盖的不是「正常冷热」</a></li><li style="padding-left:0.9rem"><a href="#报告口径" class="toc-link block text-muted" data-toc-depth="3">报告口径</a></li><li style="padding-left:0rem"><a href="#5-开放问题" class="toc-link block text-muted" data-toc-depth="2">5. 开放问题</a></li><li style="padding-left:0rem"><a href="#6-可借鉴的-mglru-多代思想" class="toc-link block text-muted" data-toc-depth="2">6. 可借鉴的 MGLRU 多代思想</a></li><li style="padding-left:0rem"><a href="#参考资料" class="toc-link block text-muted" data-toc-depth="2">参考资料</a></li></ul></nav><div class="markdown mt-6"><blockquote>
+<p>把「哪些内存很久没用」变成可行动的结论，需要同时回答三个问题：<strong>页面是否被访问过、对应哪块地址、由谁分配</strong>。少任何一个，报告都只能停留在猜测。</p>
+<p>演示文稿：<a href="/kb/systems/slides/linux-cold-memory.html">Linux 冷内存观测 PPT</a></p>
+</blockquote>
+<h2 id="1-为什么冷内存难测">1. 为什么冷内存难测</h2>
+<ul>
+<li>RSS / smaps / pmap 只有「现在占了多少」，没有「窗口内有没有访问」。占用大不等于冷，访问少也不等于能回收。</li>
+<li>perf / PEBS / IBS 采样能证明「热」，不能证明「冷」：没采到 ≠ 没访问，稀有访问、长周期定时任务最容易被误判。</li>
+<li>内核的 PTE Accessed bit（A bit）几乎是最便宜的全量「访问过至少一次」证据，但读取/清除它会干扰页面回收和 NUMA 迁移决策；于是精确与低开销不可兼得。</li>
+</ul>
+<p>因此核心思路是<strong>分层测量</strong>，而不是找一个「万能工具」：</p>
+<pre class="astro-code github-light" style="background-color:#fff;color:#24292e; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="text"><code><span class="line"><span>精确冷页判定（Idle Page Tracking）</span></span>
+<span class="line"><span>    + 大规模低开销初筛（DAMON，可选/降级）</span></span>
+<span class="line"><span>    + 分配归因账本（eBPF，或者托管启动前建立的 user-space 账本）</span></span>
+<span class="line"><span>    + 可审计的报告口径（owner_source / excluded / window）</span></span></code></pre>
+<h2 id="2-两个内核机制的分工">2. 两个内核机制的分工</h2>
+<h3 id="idle-page-tracking精确逐页">Idle Page Tracking：精确逐页</h3>
+<ul>
+<li>原理：向 <code>/sys/kernel/mm/page_idle/bitmap</code> 写入 bit 将页标记为 idle；标记时内核清掉映射该页的 PTE A bit，并设置 <code>PG_young</code> 补偿回收逻辑；等待窗口后读回 bitmap，仍为 idle 的页即未被访问。</li>
+<li>优点：逐页（4K）精确判定，THP 以 head page 为单位；适合最终结论和候选复核。</li>
+<li>限制与陷阱：
+<ul>
+<li>只对用户映射、LRU 上的页有效；slab / 内核对象不算，zero page / KSM / locked / non-LRU 要单独过滤。</li>
+<li>标记阶段不是瞬时的：某页在窗口开始后、被标记前被访问，A bit 被随后清掉，可能误判为冷；报告必须暴露 <code>mark_ms</code>，并用多轮窗口或复核降低边界误差。</li>
+<li>前后两次 <code>pagemap</code> 快照要对齐 VA→PFN：迁移、munmap/remap、复用 PFN 的页要单列 <code>changed/gone/new</code>，不能混入 cold。</li>
+<li>共享页按 PFN 去重；THP 的 idle 位只在 head，子页要按 head 展开或整段判定（v0.1 直接排除 huge 页是常见偷懒，但生产需补上）。</li>
+<li>必须 root / <code>CAP_SYS_ADMIN</code> 才能拿到 PFN。</li>
+</ul>
+</li>
+</ul>
+<h3 id="damon有界开销的区域采样">DAMON：有界开销的区域采样</h3>
+<ul>
+<li>原理：对目标进程地址空间按区域采样 PTE A bit，统计 <code>nr_accesses</code> 与 <code>age</code>；自适应合并/拆分区域，开销与 region 数量相关，适合大内存和长时间监控。</li>
+<li>价值：低开销初筛、没有 idle tracking 时的近似后端、异常区域发现。</li>
+<li>代价：区域级近似，稀有访问可能漏采；自适应区域可能把冷热页并入同一区域；<strong>不能单独作为最终逐页结论</strong>。</li>
+<li>关键互斥：DAMON 和 Idle Page Tracking 都会清 PTE A bit 且互不避让，<strong>不能同时运行</strong>；正确流程是先用 DAMON 找可疑区域，停掉后再用 idle tracking 精确复核。</li>
+</ul>
+<h3 id="clear_refs--smaps最后兜底">clear_refs + smaps：最后兜底</h3>
+<p><code>clear_refs=1</code> 清访问引用位，等待后读 <code>smaps</code> 的 <code>Referenced</code>，只能到 VMA 粒度；没有逐页能力，适合旧内核/无特殊配置的粗筛。</p>
+<h2 id="3-归因才是行动力的来源">3. 归因才是行动力的来源</h2>
+<h3 id="核心认知线程没有内存所有权">核心认知：线程没有内存所有权</h3>
+<p>进程内线程共享地址空间；内核只记录物理页，不记录「哪个线程拥有它」。所谓线程归因只能是：</p>
+<ul>
+<li><strong>分配者线程（allocator tid）</strong>：调用分配接口的线程，必须在分配发生前就挂载追踪；</li>
+<li><strong>首次触达线程（first-touch tid）</strong>：触发 page fault 的线程，对共享映射、跨线程初始化更准确，但不等于分配者；</li>
+<li>两者都拿不到时，只能诚实标 <code>unknown</code>，不能根据当前 VMA 或线程列表猜。</li>
+</ul>
+<p><strong>存量分配的线程信息不可事后回溯</strong>：工具 attach 上一个已经运行几天的进程，只能知道后续分配属于谁，旧页只能给进程/VMA 级。想覆盖存量，必须接受以下之一：</p>
+<ol>
+<li>目标启动前先运行常驻 agent / 以 <code>--launch</code> 托管启动目标；</li>
+<li>提前部署轻量分配账本，长期保存分配事件；</li>
+<li>接受存量页 <code>unknown</code>，只做进程/VMA 级优化（如 allocator trim、GC、池收缩仍可受益）。</li>
+</ol>
+<h3 id="账本设计要点">账本设计要点</h3>
+<ul>
+<li>记录 <code>(tgid, tid/comm, VA range, size, time, flags/prot/fd, stack IPs)</code>；</li>
+<li>按 <code>(tgid, va)</code> 建活跃区间集合：<code>mmap</code> 分配、<code>munmap</code> free-range 扣减/切分、<code>brk</code> 用 per-tgid 基线判断增长/收缩；free 后从活跃账本移除，避免把已释放地址归到旧分配；</li>
+<li><code>malloc</code>/<code>free</code> 的精确边界和调用栈需要分配器符号 uprobe；syscall 层的 <code>mmap</code>/<code>brk</code> 只能看到大块分配和堆增长（经典 malloc 走 brk 时可归到堆区间），两者互补；</li>
+<li>报告必须带置信标签：<code>eBPF-ledger</code> / <code>external-ledger</code> / <code>unknown (pre-existing)</code>；后续 first-touch 可标 <code>first-touch</code>。不要让「unknown」看起来像「确定归因」。</li>
+</ul>
+<h3 id="ebpf-实现思路与踩坑">eBPF 实现思路与踩坑</h3>
+<ul>
+<li><strong>不依赖 libbpf/Aya 也能做原型</strong>：直接 <code>bpf()</code> syscall 加载手写指令，挂 <code>BPF_PROG_TYPE_RAW_TRACEPOINT</code> 的 <code>sys_enter</code>/<code>sys_exit</code>，用 hash map 存暂存参数，用 ringbuf 发固定长度事件。用户态 mmap ringbuf 的 consumer/producer 两段映射，按 <code>round_up(hdr_len + 8, 8)</code> 推进 consumer（<code>hdr->len</code> 存的是数据长度，不含 8 字节 header，这是一个很隐蔽的错位坑）。</li>
+<li><strong>arm64 用户地址高位为 1</strong>：<code>mmap</code> 返回值、<code>brk</code> 地址常是 <code>0xffff...</code>，按有符号 <code>ret &#x3C;= 0</code> 判错会把所有成功映射当失败；要用「<code>ret == 0</code> 或 <code>ret >= -4095 as u64</code>（无符号错误区间）」判错。跨架构程序要特别注意 syscall 号和 <code>pt_regs</code> 布局。</li>
+<li><strong><code>brk</code> 语义</strong>：syscall 参数是 requested break，返回值是 resulting break；<code>brk(0)</code> 是查询不改变堆。必须维护基线，否则会把「0 到当前 break」误报成一次数百 MB 的分配。</li>
+<li><strong>ringbuf vs map 轮询</strong>：ringbuf 适合持续事件流和常驻 agent；hash map 轮询实现简单、适合一次性快照或低频 fallback。高频 syscall 下必须做 tgid/cgroup 过滤（最好在 BPF 程序内过滤，用户态过滤仍会让 ringbuf 和 stack map 被其他进程事件挤占）。</li>
+<li><strong>用户态栈</strong>：<code>bpf_get_stackid(ctx, stack_map, BPF_F_USER_STACK | BPF_F_REUSE_STACKID)</code> + 单独的 stack trace map；注意栈表容量与复用，否则事件栈 ID 会碰撞/丢失。拿到的只是原始 IP，仍需按模块做符号化：根据 <code>/proc/&#x3C;pid>/maps</code> 找到 ELF，ET_EXEC 直接用 IP、PIE/DSO 减去 load bias，再用 <code>addr2line -e &#x3C;ELF> -f -C -a</code> 批量解析；没有可读 ELF/调试信息时只保留原始 IP，不要伪造函数名。</li>
+<li><strong>常驻 agent 形态</strong>：<code>agent --launch &#x3C;cmd></code> 先加载并挂载 BPF 程序，再 spawn 目标，按子进程 tgid 作用域过滤，才能保证从进程第一条分配开始都在账本里；attach 已有进程只覆盖后续分配。</li>
+<li><strong>malloc/free 需要分配器层 uprobe</strong>：<code>mmap/brk</code> 只能看到大块分配和堆增长；通过 perf uprobe PMU（<code>uprobe_path</code>/<code>probe_offset</code>，按在线 CPU 打开 perf event，<code>PERF_EVENT_IOC_SET_BPF</code> + <code>ENABLE</code>，程序类型 <code>KPROBE</code>）在 <code>malloc</code> entry 存 <code>size + stack_id + ts</code> 到独立的 pending map，在 uretprobe 返回时读取返回指针并配对；<code>free</code> entry 按返回的精确指针从活跃账本删分配。要点：符号虚拟地址要按 ELF program header 转成文件偏移；malloc 内部可能触发 mmap/brk，所以分配器 pending map 必须与 syscall pending map 分开，否则会被覆盖。</li>
+<li><strong>BPF 端过滤优于用户态过滤</strong>：建一个 ARRAY map <code>{tgid, cgroup_id}</code>，每个 syscall/uprobe/kprobe 程序入口用 <code>bpf_get_current_pid_tgid</code> / <code>bpf_get_current_cgroup_id</code> 对照，不匹配立即退出；否则无关进程事件仍会进 ringbuf 并挤占 stack map/ringbuf 空间。<code>--launch</code> 时 filter 在 spawn 后写入，exec 极早期事件存在极短竞争窗口，生产可用暂停启动或 cgroup 预绑规避。</li>
+<li><strong>首次触达是第三种归因</strong>：page fault 归因可用 kprobe <code>handle_mm_fault</code>（取 address 参数，按页对齐），BPF map 以 <code>(tgid, page)</code> 为 key 只保存第一次 fault 的 <code>tid/comm/ts</code>（先 lookup 存在即跳过，再 update），用户态压缩连续页为 VA range。报告里把 allocation owner 和 <code>first_touch</code> 分布分开列：同一个分配可以“由线程 A 分配、由线程 B 首次触达”，这在共享缓冲区/跨线程初始化场景比单一归因更有指导意义。代价是每次 page fault 一次 kprobe 判断和有限 map 容量，需注意大内存目标和生产开销。</li>
+</ul>
+<h2 id="4-验证方法合成负载--自编测试内核">4. 验证方法：合成负载 + 自编测试内核</h2>
+<p>冷内存工具最大的风险是「看起来有结果，其实口径错」。有效的验证方法是<strong>已知 ground truth 的合成负载</strong>，而不是直接在生产服务上猜。</p>
+<h3 id="测试内核必须自己确认配置">测试内核必须自己确认配置</h3>
+<p>发行版内核即使版本号是 Linux 6.6，也可能把 <code>CONFIG_IDLE_PAGE_TRACKING</code>、DAMON 关掉；先做能力探测（doctor）并给降级路径，不要假设接口存在。没有 Linux 测试机时，可以在 macOS arm64 上用 QEMU + HVF 跑 Alpine/Ubuntu 根文件系统，guest 内从 kernel.org 源码编译 Linux 6.6 测试内核：</p>
+<ul>
+<li>打开 <code>IDLE_PAGE_TRACKING</code>、<code>DAMON</code> / <code>DAMON_VADDR</code> / <code>DAMON_SYSFS</code>、<code>PAGE_OWNER</code>、BPF/BTF/uprobe/kprobe；</li>
+<li>直接 <code>-kernel</code> 启动自编 <code>Image</code> 时，把 virtio-blk / virtio-net / ext4 / 串口 / packet 等启动必需驱动编译进内核（发行版配置里它们常是模块，新内核没有配套 initramfs 会起不来）；</li>
+<li>根盘用持久 qcow2 overlay 并扩容，guest 内安装编译依赖和源码构建测试内核，避免每次重启丢失环境。</li>
+</ul>
+<h3 id="合成负载要覆盖的不是正常冷热">合成负载要覆盖的不是「正常冷热」</h3>
+<ul>
+<li>冷匿名 64 MiB（初始化 touch 后不再访问）、热匿名 16 MiB（持续读写）、混合 32 MiB（前 16 热 / 后 16 冷）：验证逐页冷热划分与部分冷分配；</li>
+<li>文件 mmap 16 MiB、共享匿名 8 MiB：验证分类与共享页处理；</li>
+<li>4 MiB 临时分配 + <code>munmap</code>：验证 free 后从活跃账本移除；</li>
+<li>8 MiB <code>brk</code> 扩展（<code>MADV_NOHUGEPAGE</code>）：验证 syscall 层堆归因；不加 <code>MADV_NOHUGEPAGE</code> 会触发 THP，被 v0.1 的 huge 排除掉——反过来成为 THP 处理缺失的回归测试；</li>
+<li>真实端到端应达到的核对结果：5 个主要分配都能拿到 <code>tid/comm/size</code> 且冷字节与预期一致（混合区域约 50%）；临时映射不在活跃账本；没有账本覆盖的可执行文件/heap/stack 页显示 <code>unknown</code>，而不是被错误归给某个线程。</li>
+</ul>
+<h3 id="报告口径">报告口径</h3>
+<ul>
+<li>同时给 <code>cold_bytes / assessed_bytes</code>（分母排除特殊页）、<code>by_class</code>（<code>anon_private</code> / <code>file</code> / <code>shared</code>）、排除计数（<code>new/changed/gone/zero_page/huge_page/ksm/locked/non_lru</code>）；</li>
+<li>VMA 占比用两个分母：<code>assessed_bytes / vma_bytes</code> 看驻留覆盖率（栈等稀疏 VMA 虚拟大小很大会误导），<code>cold_bytes / assessed_bytes</code> 与 <code>warm_bytes / assessed_bytes</code> 看驻留页冷/访问比例；合并相邻分配的大 VMA 仍按 VMA 区间重新聚合；</li>
+<li>首次清零/初始化后闲置单独标记：<code>init_only</code>（first-touch 早于观测窗口且窗口内 0 次访问）、<code>touched_once</code>（仅 1 轮访问、之后至少 1 轮不再访问）、<code>first_touch_unknown_cold</code>（无 first-touch 证据时不猜）；并用每页 <code>access_rounds</code> 区分访问一次与多轮持续访问；</li>
+<li>暴露 <code>mark_ms</code> 和实际 <code>observe_ms</code>，冷窗口以「该页标记完成之后」为准；</li>
+<li>报告条目必须可回溯：<code>owner_source</code>、分配线程、VA 区间、<code>resident/cold/warm</code>、连续冷区间 <code>cold_ranges</code>、以及（若有）原始 stack IP。</li>
+</ul>
+<h2 id="5-开放问题">5. 开放问题</h2>
+<ul>
+<li><strong>冷的时间尺度</strong>：观察窗口短于工作负载自然周期（如每天一次的定时任务）会把周期性使用误判为冷；需要多轮窗口和 <code>cold_streak</code> / <code>age</code>，而不是单次 10 秒结论。</li>
+<li><strong>THP/hugetlb</strong>：idle 位在 head page，需要整段判定或用户态裂变大页；1GB hugetlb 和 KSM/共享页去重也要单独处理。</li>
+<li><strong>内核内存</strong>：PTE A bit 看不到无 PTE 映射的 slab/dentry/inode cache；需要 page_owner、slab 统计或 eBPF kmem 事件，是独立课题。</li>
+<li><strong>首次触达</strong>：prototype 用 kprobe <code>handle_mm_fault</code> + <code>(tgid, page)</code> map；生产需解决大内存 map 容量/淘汰、每次 fault 的开销、以及 first-touch 与 alloc-tid 并存时的展示口径，对跨线程初始化/共享缓冲区特别有价值。</li>
+<li><strong>malloc/free 符号级归因</strong>：uprobe <code>malloc/free</code> 的原型可拿到单次分配大小/返回值/调用栈；完整覆盖还要 <code>calloc/realloc/new/delete</code>、libc 内部绕过导出符号的路径、glibc tcache/arena 跨线程复用、jemalloc/tcmalloc/musl 以及 C++/Go/Java 运行时。</li>
+<li><strong>生产开销</strong>：常驻 eBPF 账本、BPF 内过滤、ringbuf 容量和丢弃策略、对目标吞吐/尾延迟的影响需要基准测试；诊断版 idle tracking 的标记/读取也会清 A bit，不适合无约束地在高峰期全机运行。</li>
+<li><strong>可行动性</strong>：报告应按独占匿名冷页 > 部分冷的大分配（碎片/池未收缩）> 共享/文件页排序；默认只读诊断，不自动 <code>madvise</code>/pageout，把优化动作留给应用或显式 opt-in。</li>
+</ul>
+<h2 id="6-可借鉴的-mglru-多代思想">6. 可借鉴的 MGLRU 多代思想</h2>
+<p>Linux MGLRU（Multi-Gen LRU）用固定环上的 generation（<code>min_seq</code> / <code>max_seq</code>）代替逐页时间戳：访问过的页提升到最新代，未访问的页随代推进自然老化；匿名页和文件页各有独立代；只在回收需要时推进最老代，并用页表扫描批量检查 Accessed 位。它是「有界状态 + 分层老化」的典型设计。</p>
+<p>对冷内存工具可采纳的思路（第一版已落地多轮窗口 + 每页 <code>cold_generation</code>；选择性只扫最老代待后续）：</p>
+<ul>
+<li><strong>把二元 cold bit 升级为有界代龄</strong>：每页维护 2~4 bit 的 <code>cold_generation</code>（访问重置为最新代，未访问代龄递增），报告输出 <code>cold_generation / cold_age</code> 分层，而不是只给一个窗口内的 cold/warm；这与「长期分配但长期不用」的目标天然契合，也避免单窗口边界误差被当成最终结论。</li>
+<li><strong>连续监测只扫描最老代</strong>：每轮只对最老代执行 idle 标记/读取，被访问的页提升到最新代，未访问的页继续留在旧代；固定代环和固定活跃集合让每轮开销有界，类似 MGLRU 只处理最老代的选择性回收，避免对热页反复清 A bit。</li>
+<li><strong>aging 与 action 分离</strong>：MGLRU 的老化逻辑不直接等于回收决定；工具也应只做「代龄/置信度」观测，不把冷页直接等同于立即 <code>madvise</code>/pageout，动作交给应用并结合内存压力（PSI/可用内存）决策。</li>
+<li><strong>按类别分代</strong>：匿名页、文件页、共享页分开推进代龄，避免 page cache 的读写 churn 干扰匿名堆的冷龄判断。</li>
+<li><strong>合成负载实测</strong>：6 个已知最后访问轮次的 8MiB 区域上，严格 cold/warm 判定旧单窗口与新 4 轮方案都是 6/6；但“最近访问轮次/代龄”判定旧版仅 2/6（所有访问过的区都压成 gen0），4 轮代龄为 6/6（gen3/2/1/0 准确还原），总 mark 耗时 1ms→4ms。收益主要是分层精度与行动优先级，而不是单次二元冷热精度。</li>
+<li><strong>不要直接把 MGLRU 当数据源</strong>：MGLRU 的代推进依赖实际回收压力，不是墙钟时间；页的代标志是内核内部状态，无稳定用户态 ABI，且不包含进程/线程/分配的归因；它还使用 PTE Accessed bit，与 idle tracking/DAMON 存在干扰。可借鉴的是数据结构和分层测量策略，而不是读取它的 generation 作为冷内存结论。</li>
+</ul>
+<h2 id="参考资料">参考资料</h2>
+<ul>
+<li>Idle Page Tracking：<a href="https://docs.kernel.org/admin-guide/mm/idle_page_tracking.html">https://docs.kernel.org/admin-guide/mm/idle_page_tracking.html</a></li>
+<li>pagemap / kpageflags / clear_refs：<a href="https://docs.kernel.org/admin-guide/mm/pagemap.html">https://docs.kernel.org/admin-guide/mm/pagemap.html</a></li>
+<li>DAMON Design：<a href="https://docs.kernel.org/mm/damon/design.html">https://docs.kernel.org/mm/damon/design.html</a></li>
+<li>DAMON Usage：<a href="https://docs.kernel.org/admin-guide/mm/damon/usage.html">https://docs.kernel.org/admin-guide/mm/damon/usage.html</a></li>
+<li>page_owner：<a href="https://docs.kernel.org/mm/page_owner.html">https://docs.kernel.org/mm/page_owner.html</a></li>
+</ul></div></div><nav class="mt-10 grid gap-3 border-t border-line pt-6 sm:grid-cols-2 no-print" aria-label="主题导航"><span></span><span></span></nav></article></div></div></div></main><footer class="border-t border-line no-print"><div class="mx-auto flex max-w-6xl flex-col items-center gap-2 px-5 py-8 text-center sm:flex-row sm:justify-between sm:text-left"><p class="text-sm text-muted">© 2026 极客兔兔 · 把技术文章写成书</p><div class="flex items-center gap-4 text-sm text-faint"><a href="/feed.xml" class="transition-colors hover:text-accent">RSS</a><a href="/about" class="transition-colors hover:text-accent">关于</a><a href="https://github.com/geektutu" target="_blank" rel="noreferrer" class="transition-colors hover:text-accent">GitHub</a></div></div><div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-line px-5 py-3 text-xs text-faint"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noreferrer" class="transition-colors hover:text-accent">沪ICP备18001798号-1</a></div><p class="px-5 pb-5 pt-2 text-center text-xs text-faint tabular-nums"><span id="busuanzi_container_site_pv" title="总访问量">👁 <span id="busuanzi_value_site_pv"></span></span><span id="busuanzi_container_page_pv" title="本页阅读量"><span class="mx-2">·</span>📚 <span id="busuanzi_value_page_pv"></span></span></p></footer><!-- 不蒜子访问统计：页面加载完成后异步引入 --><script>
+  window.addEventListener('load', function () {
+    var s = document.createElement('script');
+    s.src = 'https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js';
+    s.async = true;
+    document.body.appendChild(s);
+  });
+</script></div></body></html><script type="module">document.getElementById(`theme-toggle`)?.addEventListener(`click`,()=>{let e=document.documentElement.classList.toggle(`dark`);try{localStorage.setItem(`theme`,e?`dark`:`light`)}catch{}});var e=document.getElementById(`reading-bar`);function t(){if(!e)return;let t=document.documentElement.scrollHeight-window.innerHeight,n=t>0?window.scrollY/t*100:0;e.style.width=n+`%`}window.addEventListener(`scroll`,t,{passive:!0}),window.addEventListener(`resize`,t),t();var n=document.querySelector(`.book-toc-scroll`),r=document.querySelector(`.book-toc [aria-current="page"]`);if(n&&r){let e=r.offsetTop-n.clientHeight/2+r.offsetHeight/2;n.scrollTop=Math.max(0,e)}var i=Array.from(document.querySelectorAll(`#section-toc a`)),a=i.map(e=>document.getElementById(e.getAttribute(`href`).slice(1))).filter(e=>!!e);function o(){let e=null;for(let t of a)t.getBoundingClientRect().top<=120&&(e=t);i.forEach(e=>e.classList.remove(`active`)),e&&i.find(t=>t.getAttribute(`href`)===`#`+e.id)?.classList.add(`active`)}window.addEventListener(`scroll`,o,{passive:!0}),o();</script>

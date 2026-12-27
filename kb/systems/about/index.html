@@ -1,0 +1,93 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>知识库说明 · 极客兔兔</title><meta name="description" content="系统与可观测性子知识库的目录结构、阅读路径与维护约定"><link rel="canonical" href="https://geektutu.com/kb/systems/about/"><link rel="alternate" type="application/rss+xml" title="极客兔兔" hreflang="zh-CN" href="https://geektutu.com/feed.xml"><link rel="alternate" type="application/rss+xml" title="极客兔兔" hreflang="en" href="https://geektutu.com/en/feed.xml"><link rel="sitemap" type="application/xml" href="https://geektutu.com/sitemap-index.xml"><!-- Open Graph --><meta property="og:site_name" content="极客兔兔"><meta property="og:type" content="website"><meta property="og:title" content="知识库说明 · 极客兔兔"><meta property="og:description" content="系统与可观测性子知识库的目录结构、阅读路径与维护约定"><meta property="og:url" content="https://geektutu.com/kb/systems/about/"><meta property="og:image" content="https://geektutu.com/og-default.png"><meta property="og:image:alt" content="知识库说明 · 极客兔兔"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:locale" content="zh_CN"><!-- Twitter --><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="知识库说明 · 极客兔兔"><meta name="twitter:description" content="系统与可观测性子知识库的目录结构、阅读路径与维护约定"><meta name="twitter:image" content="https://geektutu.com/og-default.png"><!-- 结构化数据：全站 WebSite，子页面通过 head slot 追加 --><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"极客兔兔","alternateName":"Geektutu","url":"https://geektutu.com/","inLanguage":"zh-CN","potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://geektutu.com/search/?q={search_term_string}"},"query-input":"required name=search_term_string"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://geektutu.com/"},{"@type":"ListItem","position":2,"name":"知识库","item":"https://geektutu.com/kb/"},{"@type":"ListItem","position":3,"name":"系统与可观测性","item":"https://geektutu.com/kb/systems/"},{"@type":"ListItem","position":4,"name":"知识库说明"}]}</script><link rel="icon" type="image/png" href="/icon.png"><link rel="preload" href="/fonts/literata-latin-subset.woff2" as="font" type="font/woff2" crossorigin><!-- 内联防 FOUC：首帧前应用主题 --><script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('theme');
+          var dark = stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (dark) document.documentElement.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script><!-- 语言偏好：手动切换过的语言优先（记录于 localStorage），否则按浏览器语言跳转；爬虫不跳转 --><script>(function(){const lang = "zh";
+const alternatePath = null;
+
+      (function () {
+        var KEY = 'lang';
+        // 委托监听切换按钮的点击，模块脚本加载前也能记录
+        document.addEventListener(
+          'click',
+          function (e) {
+            var a = e.target instanceof Element ? e.target.closest('a[data-lang-toggle]') : null;
+            if (a) {
+              try {
+                localStorage.setItem(KEY, a.getAttribute('data-lang-toggle') || '');
+              } catch (err) {}
+            }
+          },
+          true
+        );
+        // 当前页无另一语言版本时不跳转
+        if (!alternatePath) return;
+        var stored = null;
+        try {
+          stored = localStorage.getItem(KEY);
+        } catch (err) {}
+        if (stored === 'zh' || stored === 'en') {
+          if (stored !== lang) location.replace(alternatePath + location.search + location.hash);
+          return;
+        }
+        // 爬虫不跳转，避免影响 SEO
+        if (/bot|crawl|spider|slurp|baidu|yandex|duckduck/i.test(navigator.userAgent)) return;
+        var first = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+        var want = /^zh/i.test(first) ? 'zh' : 'en';
+        if (want !== lang) location.replace(alternatePath + location.search + location.hash);
+      })();
+    })();</script><link rel="stylesheet" href="/_astro/Layout.NyhHkQsQ.css"></head><body class="min-h-screen relative"><div class="paper-grain" aria-hidden="true"></div><div class="relative z-10 flex min-h-screen flex-col"><header class="sticky top-0 z-40 border-b border-line bg-paper/85 backdrop-blur no-print"><div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-5"><a href="/" class="group flex items-center gap-2.5"><span class="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-surface ring-1 ring-line"><img src="/icon.png" alt="" width="32" height="32" class="h-full w-full object-cover"></span><span class="font-display text-xl font-semibold tracking-tight transition-colors group-hover:text-accent">极客兔兔</span></a><div class="flex items-center gap-2"><nav class="hidden items-center gap-2 sm:flex" aria-label="主导航"><a href="/" class="rounded-full px-3 py-1.5 text-sm transition-colors text-muted hover:text-ink hover:bg-surface">首页</a><a href="/books" class="rounded-full px-3 py-1.5 text-sm transition-colors text-muted hover:text-ink hover:bg-surface">书</a><a href="/kb/" class="rounded-full px-3 py-1.5 text-sm transition-colors bg-accent text-white">知识库</a><a href="/tags" class="rounded-full px-3 py-1.5 text-sm transition-colors text-muted hover:text-ink hover:bg-surface">标签</a><a href="/search" class="rounded-full px-3 py-1.5 text-sm transition-colors text-muted hover:text-ink hover:bg-surface">搜索</a><a href="/about" class="rounded-full px-3 py-1.5 text-sm transition-colors text-muted hover:text-ink hover:bg-surface">关于</a></nav><button id="theme-toggle" type="button" aria-label="切换深色模式" class="ml-1 inline-flex h-9 w-9 items-center justify-center rounded-full border border-line text-muted transition-colors hover:text-accent hover:border-accent/40"><svg id="icon-sun" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden dark:block"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg><svg id="icon-moon" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="block dark:hidden"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button></div></div></header><main class="flex-1"><div class="mx-auto max-w-6xl px-5 py-8 lg:py-10"><nav class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-faint no-print" aria-label="面包屑" data-pagefind-ignore="all"><a href="/" class="transition-colors hover:text-accent">首页</a><span aria-hidden="true">/</span><a href="/kb/" class="transition-colors hover:text-accent">知识库</a><span aria-hidden="true">/</span><a href="/kb/systems/" class="transition-colors hover:text-accent">系统与可观测性</a><span aria-hidden="true">/</span><span class="text-muted" aria-current="page">知识库说明</span></nav><div class="mt-6 grid grid-cols-1 lg:grid-cols-[260px_1fr] lg:gap-10"><aside class="no-print hidden lg:sticky lg:top-20 lg:block lg:self-start"><div class="rounded-2xl border border-line bg-paper-soft"><div class="book-toc-scroll relative lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto"><nav class="book-toc px-5 pb-6 pt-5 text-sm" aria-label="系统知识库导航" data-pagefind-ignore="all"><a href="/kb/systems/" class="group block"><p class="text-[0.65rem] font-medium uppercase tracking-[0.25em] text-faint">Systems Knowledge Base</p><p class="mt-1.5 font-display text-base font-semibold leading-snug text-ink transition-colors group-hover:text-accent">系统与可观测性知识库</p></a><div class="mt-4 h-px bg-line" aria-hidden="true"></div><ul class="mt-3 space-y-1"><li><a href="/kb/systems/" class="toc-link block rounded-lg px-2.5 py-1.5 text-[0.9rem] leading-relaxed text-ink/85 hover:bg-surface hover:text-ink">总览</a></li><li><a href="/kb/systems/slides/" class="toc-link block rounded-lg px-2.5 py-1.5 text-[0.9rem] leading-relaxed text-ink/85 hover:bg-surface hover:text-ink">演示文稿</a></li><li><a href="/kb/systems/about/" class="toc-link block rounded-lg px-2.5 py-1.5 text-[0.9rem] leading-relaxed bg-accent-soft font-medium text-accent shadow-[inset_2px_0_0_var(--accent)]" aria-current="page">知识库说明</a></li></ul><section class="mt-5"><div class="mb-1.5 flex items-center gap-2 px-2.5"><span class="h-[2px] w-3.5 shrink-0 rounded-full bg-accent/70" aria-hidden="true"></span><span class="font-display text-[0.85rem] font-semibold tracking-wide text-ink">主题笔记</span></div><ul class="space-y-0.5"><li><a href="/kb/systems/topics/linux-cold-memory/" class="toc-link block rounded-lg py-1.5 pr-2 pl-7 text-[0.86rem] leading-relaxed text-ink/85 hover:bg-surface hover:text-ink">Linux 冷内存观测：测量冷页，更要测量归因</a></li></ul></section><div class="mt-6 space-y-2 border-t border-line px-2.5 pt-4 text-xs text-faint"><div class="flex items-center justify-between gap-2"><a href="/kb/" class="transition-colors hover:text-accent">← 知识库总入口</a><a href="/kb/agent-os/" class="transition-colors hover:text-accent">Agent OS 子库 →</a></div><div class="flex items-center justify-between gap-2"><a href="/kb/systems/index.json" class="font-mono transition-colors hover:text-accent">index.json</a></div></div></nav></div></div></aside><div class="min-w-0"><details class="mb-6 rounded-2xl border border-line bg-paper-soft lg:hidden no-print"><summary class="cursor-pointer list-none px-4 py-3 text-sm font-medium text-ink">知识库目录</summary><div class="book-toc-scroll max-h-[70vh] overflow-y-auto border-t border-line"><nav class="book-toc px-5 pb-6 pt-5 text-sm" aria-label="系统知识库导航" data-pagefind-ignore="all"><a href="/kb/systems/" class="group block"><p class="text-[0.65rem] font-medium uppercase tracking-[0.25em] text-faint">Systems Knowledge Base</p><p class="mt-1.5 font-display text-base font-semibold leading-snug text-ink transition-colors group-hover:text-accent">系统与可观测性知识库</p></a><div class="mt-4 h-px bg-line" aria-hidden="true"></div><ul class="mt-3 space-y-1"><li><a href="/kb/systems/" class="toc-link block rounded-lg px-2.5 py-1.5 text-[0.9rem] leading-relaxed text-ink/85 hover:bg-surface hover:text-ink">总览</a></li><li><a href="/kb/systems/slides/" class="toc-link block rounded-lg px-2.5 py-1.5 text-[0.9rem] leading-relaxed text-ink/85 hover:bg-surface hover:text-ink">演示文稿</a></li><li><a href="/kb/systems/about/" class="toc-link block rounded-lg px-2.5 py-1.5 text-[0.9rem] leading-relaxed bg-accent-soft font-medium text-accent shadow-[inset_2px_0_0_var(--accent)]" aria-current="page">知识库说明</a></li></ul><section class="mt-5"><div class="mb-1.5 flex items-center gap-2 px-2.5"><span class="h-[2px] w-3.5 shrink-0 rounded-full bg-accent/70" aria-hidden="true"></span><span class="font-display text-[0.85rem] font-semibold tracking-wide text-ink">主题笔记</span></div><ul class="space-y-0.5"><li><a href="/kb/systems/topics/linux-cold-memory/" class="toc-link block rounded-lg py-1.5 pr-2 pl-7 text-[0.86rem] leading-relaxed text-ink/85 hover:bg-surface hover:text-ink">Linux 冷内存观测：测量冷页，更要测量归因</a></li></ul></section><div class="mt-6 space-y-2 border-t border-line px-2.5 pt-4 text-xs text-faint"><div class="flex items-center justify-between gap-2"><a href="/kb/" class="transition-colors hover:text-accent">← 知识库总入口</a><a href="/kb/agent-os/" class="transition-colors hover:text-accent">Agent OS 子库 →</a></div><div class="flex items-center justify-between gap-2"><a href="/kb/systems/index.json" class="font-mono transition-colors hover:text-accent">index.json</a></div></div></nav></div></details><article class="kb-article"><header class="border-b border-line pb-6"><p class="text-xs font-medium uppercase tracking-[0.2em] text-accent">About</p><h1 class="mt-3 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">系统知识库说明</h1><p class="mt-4 text-base leading-relaxed text-muted">系统与可观测性子知识库的目录结构、阅读路径与维护约定</p></header><div class="markdown mt-8"><p>本目录（<code>kb/systems/</code>）是公开知识库中的 <strong>系统与可观测性子知识库</strong>，聚焦 Linux 内核、内存、调度与传统系统观测等主题，与 Agent OS 子知识库分开维护。站点直接读取 <code>kb/systems/</code> 渲染，无需额外同步脚本。</p>
+<p>Agent OS / Agent 文件系统 / 执行沙箱 / 推理 OS 主题见兄弟子知识库：<a href="/kb/agent-os/">Agent OS 知识库</a>（源目录 <code>kb/agent-os/</code>）。</p>
+<h2 id="怎么读">怎么读</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>目标</th><th>从这里开始</th></tr></thead><tbody><tr><td>看 Linux 冷内存观测思路</td><td><a href="/kb/systems/slides/linux-cold-memory.html">演示文稿</a> / <a href="/kb/systems/topics/linux-cold-memory/">主题笔记</a></td></tr><tr><td>看演示文稿列表</td><td><a href="/kb/systems/slides/">演示文稿</a></td></tr><tr><td>机器检索 / 写工具</td><td><a href="/kb/systems/index.json">index.json</a></td></tr><tr><td>回到知识库总入口</td><td><a href="/kb/">公开知识库</a></td></tr></tbody></table>
+<h2 id="目录约定">目录约定</h2>
+<ul>
+<li><code>topics/*.md</code>：系统与可观测性方向的长文笔记，带 frontmatter，每篇自包含，站内链接指向 <code>/kb/systems/...</code> 页面。</li>
+<li><code>README.md</code>：本说明页（站点 <code>/kb/systems/about/</code>）。</li>
+<li><code>index.md</code> / <code>index.json</code>：本子知识库人工与机器可读索引。</li>
+<li><code>public/kb/systems/slides/*.html</code>：单文件演示文稿，离线可看，站点路径 <code>/kb/systems/slides/&#x3C;文件名></code>。</li>
+</ul>
+<h2 id="维护约定">维护约定</h2>
+<ul>
+<li>这是公开知识库：<strong>不自动 commit / push</strong>，由仓库所有者手动控制。</li>
+<li>只维护传统系统与可观测性内容；Agent OS / Agent 文件系统等主题回到兄弟目录 <code>kb/agent-os/</code>，不要混入本目录。</li>
+<li>正文站内链接使用 <code>/kb/systems/...</code> 站点路径；跨库链接到 Agent OS 使用 <code>/kb/agent-os/...</code>。</li>
+<li>新增主题：在 <code>topics/</code> 新建 <code>&#x3C;slug>.md</code>（带 frontmatter），更新 <code>index.md</code> 与 <code>index.json</code>；演示文稿放入 <code>public/kb/systems/slides/</code> 并登记到 <code>index.json</code>。</li>
+<li>发现过时或错误内容可直接修正，并保持 <code>README.md</code>（关于页）与索引同步。</li>
+</ul></div></article></div></div></div></main><footer class="border-t border-line no-print"><div class="mx-auto flex max-w-6xl flex-col items-center gap-2 px-5 py-8 text-center sm:flex-row sm:justify-between sm:text-left"><p class="text-sm text-muted">© 2026 极客兔兔 · 把技术文章写成书</p><div class="flex items-center gap-4 text-sm text-faint"><a href="/feed.xml" class="transition-colors hover:text-accent">RSS</a><a href="/about" class="transition-colors hover:text-accent">关于</a><a href="https://github.com/geektutu" target="_blank" rel="noreferrer" class="transition-colors hover:text-accent">GitHub</a></div></div><div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-line px-5 py-3 text-xs text-faint"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noreferrer" class="transition-colors hover:text-accent">沪ICP备18001798号-1</a></div><p class="px-5 pb-5 pt-2 text-center text-xs text-faint tabular-nums"><span id="busuanzi_container_site_pv" title="总访问量">👁 <span id="busuanzi_value_site_pv"></span></span><span id="busuanzi_container_page_pv" title="本页阅读量"><span class="mx-2">·</span>📚 <span id="busuanzi_value_page_pv"></span></span></p></footer><!-- 不蒜子访问统计：页面加载完成后异步引入 --><script>
+  window.addEventListener('load', function () {
+    var s = document.createElement('script');
+    s.src = 'https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js';
+    s.async = true;
+    document.body.appendChild(s);
+  });
+</script></div></body></html><script type="module">document.getElementById(`theme-toggle`)?.addEventListener(`click`,()=>{let e=document.documentElement.classList.toggle(`dark`);try{localStorage.setItem(`theme`,e?`dark`:`light`)}catch{}});var e=document.getElementById(`reading-bar`);function t(){if(!e)return;let t=document.documentElement.scrollHeight-window.innerHeight,n=t>0?window.scrollY/t*100:0;e.style.width=n+`%`}window.addEventListener(`scroll`,t,{passive:!0}),window.addEventListener(`resize`,t),t();var n=document.querySelector(`.book-toc-scroll`),r=document.querySelector(`.book-toc [aria-current="page"]`);if(n&&r){let e=r.offsetTop-n.clientHeight/2+r.offsetHeight/2;n.scrollTop=Math.max(0,e)}var i=Array.from(document.querySelectorAll(`#section-toc a`)),a=i.map(e=>document.getElementById(e.getAttribute(`href`).slice(1))).filter(e=>!!e);function o(){let e=null;for(let t of a)t.getBoundingClientRect().top<=120&&(e=t);i.forEach(e=>e.classList.remove(`active`)),e&&i.find(t=>t.getAttribute(`href`)===`#`+e.id)?.classList.add(`active`)}window.addEventListener(`scroll`,o,{passive:!0}),o();</script>

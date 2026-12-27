@@ -1,0 +1,1818 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="2026 Agent-Native OS Landscape：从 LayerFS 出发的 Agent 文件系统、执行沙箱与 LLM 推理 OS 项目全景">
+<title>当 Agent 成为操作系统的新负载 · Agent OS Landscape 2026</title>
+<style>
+/* ===== Agent OS Landscape 2026 — deck styles ===== */
+:root{
+  --bg:#05070f;
+  --panel:rgba(255,255,255,.04);
+  --line:rgba(255,255,255,.09);
+  --text:#e9eefb;
+  --muted:#93a2c0;
+  --dim:#64748b;
+  --cyan:#22d3ee;
+  --violet:#a78bfa;
+  --amber:#fbbf24;
+  --rose:#fb7185;
+  --lime:#a3e635;
+  --blue:#60a5fa;
+  --fuchsia:#e879f9;
+  --mono:"JetBrains Mono","SFMono-Regular","Cascadia Code",Consolas,"Liberation Mono",monospace;
+  --sans:"Inter","SF Pro Display","Segoe UI","PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+a{color:inherit;text-decoration:none}
+b,strong{color:#fff;font-weight:700}
+::selection{background:rgba(34,211,238,.3)}
+
+/* ---------- viewport & stage ---------- */
+#viewport{position:fixed;inset:0;overflow:hidden;background:
+  radial-gradient(1200px 700px at 15% 0%,rgba(34,211,238,.07),transparent 60%),
+  radial-gradient(1000px 700px at 90% 100%,rgba(167,139,250,.09),transparent 60%),var(--bg)}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center center;will-change:transform}
+.slide{position:absolute;inset:0;width:1280px;height:720px;padding:44px 60px 58px;overflow:hidden;
+  display:flex;flex-direction:column;--a:var(--cyan);
+  background:
+    radial-gradient(900px 520px at 105% -15%,color-mix(in srgb,var(--a) 13%,transparent),transparent 62%),
+    radial-gradient(760px 520px at -12% 115%,rgba(167,139,250,.10),transparent 60%),
+    linear-gradient(180deg,#080c18 0%,#060913 100%);
+  opacity:0;visibility:hidden;transform:translateY(14px) scale(.994);
+  transition:opacity .38s ease,transform .38s ease,visibility .38s;
+}
+.slide::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
+  background-image:linear-gradient(rgba(255,255,255,.022) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.022) 1px,transparent 1px);
+  background-size:64px 64px;mask-image:radial-gradient(900px 600px at 70% 20%,#000,transparent 85%)}
+.slide::after{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--a) 55%,transparent),transparent);opacity:.55}
+.slide.active{opacity:1;visibility:visible;transform:none}
+.slide>*{position:relative;z-index:1}
+.slide.a-violet{--a:var(--violet)} .slide.a-amber{--a:var(--amber)} .slide.a-rose{--a:var(--rose)}
+.slide.a-lime{--a:var(--lime)} .slide.a-blue{--a:var(--blue)} .slide.a-fuchsia{--a:var(--fuchsia)} .slide.a-cyan{--a:var(--cyan)}
+
+/* ---------- header ---------- */
+.s-head{flex:none;margin-bottom:14px}
+.kicker{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:var(--a)}
+.kicker::before{content:"";width:24px;height:2px;background:var(--a);border-radius:2px}
+.kicker .sep{color:var(--dim);font-weight:500;letter-spacing:.08em}
+.h2{font-size:37px;line-height:1.16;font-weight:800;letter-spacing:-.012em;margin:7px 0 5px;text-wrap:balance}
+.h2 em{font-style:normal;color:var(--a)}
+.sub{font-size:14.5px;line-height:1.55;color:var(--muted);max-width:1080px}
+.sub b{color:#dfe7f8;font-weight:600}
+.s-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:13px}
+.note{flex:none;font-size:11px;line-height:1.45;color:rgba(255,255,255,.36)}
+.note b{color:rgba(255,255,255,.58);font-weight:600}
+
+/* ---------- grid utils ---------- */
+.grid{display:grid;gap:13px;min-height:0}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.g6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.rows2{grid-auto-rows:minmax(0,1fr)}
+.grow{flex:1;min-height:0}
+.span2{grid-column:span 2}
+.span3{grid-column:span 3}
+.span4{grid-column:span 4}
+.center{align-items:center}
+
+/* ---------- card ---------- */
+.card{position:relative;display:flex;flex-direction:column;gap:8px;padding:16px 17px;min-width:0;min-height:0;
+  background:linear-gradient(180deg,rgba(255,255,255,.052),rgba(255,255,255,.018));
+  border:1px solid var(--line);border-radius:15px;overflow:hidden}
+.card::before{content:"";position:absolute;left:0;top:0;right:0;height:2px;background:linear-gradient(90deg,var(--a,var(--cyan)),transparent 78%);opacity:.8}
+.card.hl{background:linear-gradient(180deg,color-mix(in srgb,var(--a,var(--cyan)) 10%,rgba(255,255,255,.03)),rgba(255,255,255,.015));border-color:color-mix(in srgb,var(--a,var(--cyan)) 38%,transparent)}
+.c-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
+.c-top>div{min-width:0;flex:1 1 auto}
+.c-top>.tag,.c-top>.ic{flex:none}
+.c-name{font-size:19px;font-weight:800;letter-spacing:-.01em;line-height:1.15;color:#fff}
+.c-name small{font-size:11.5px;font-weight:600;color:var(--muted);margin-left:6px;letter-spacing:0}
+.c-org{font-size:11.5px;color:var(--muted);font-family:var(--mono);margin-top:2px;line-height:1.35;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.c-desc{font-size:13.2px;line-height:1.52;color:#c9d5ea}
+.c-desc b{color:#fff}
+.c-list{list-style:none;display:flex;flex-direction:column;gap:4px;font-size:12.4px;line-height:1.45;color:#b9c6de}
+.c-list li{position:relative;padding-left:12px}
+.c-list li::before{content:"";position:absolute;left:0;top:.62em;width:5px;height:5px;border-radius:50%;background:var(--a,var(--cyan));opacity:.9}
+.c-foot{margin-top:auto;display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+.c-metric{display:flex;align-items:baseline;gap:6px;line-height:1}
+.c-num{font-size:25px;font-weight:800;letter-spacing:-.02em;color:var(--a,var(--cyan));font-variant-numeric:tabular-nums}
+.c-unit{font-size:10.8px;color:var(--muted);line-height:1.25}
+.c-tags{display:flex;flex-wrap:wrap;gap:5px}
+.tag{display:inline-flex;align-items:center;padding:2.5px 7px;border-radius:99px;font-size:10.4px;font-weight:600;color:#cfd9ee;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.07);white-space:nowrap}
+.tag.a{color:var(--a,var(--cyan));border-color:color-mix(in srgb,var(--a,var(--cyan)) 35%,transparent);background:color-mix(in srgb,var(--a,var(--cyan)) 10%,transparent)}
+.tag.warn{color:var(--amber);border-color:rgba(251,191,36,.3);background:rgba(251,191,36,.08)}
+.card.mini{padding:12px 13px;gap:5px;border-radius:13px}
+.card.mini .c-name{font-size:15.5px}
+.card.mini .c-org{font-size:10.5px}
+.card.mini .c-desc{font-size:11.6px;line-height:1.42}
+.card.dense{padding:11px 15px;gap:5px}
+.card.dense .c-top{gap:8px}
+.card.dense .c-name{font-size:17px}
+.card.dense .c-org{font-size:10.9px}
+.card.dense .c-desc{font-size:12.5px;line-height:1.46}
+.card.dense .c-list{font-size:11.9px;gap:2px}
+.card.dense .c-list li{line-height:1.44}
+.card.dense .c-num{font-size:21px}
+.card.dense .c-foot{gap:6px}
+
+/* ---------- panel / kv / bullets ---------- */
+.panel{background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.02));border:1px solid var(--line);border-radius:17px;padding:18px 20px;min-height:0}
+.panel.glow{background:linear-gradient(160deg,color-mix(in srgb,var(--a,var(--cyan)) 13%,transparent),rgba(255,255,255,.02) 55%);border-color:color-mix(in srgb,var(--a,var(--cyan)) 30%,transparent)}
+.kv{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 0;border-bottom:1px dashed rgba(255,255,255,.09);font-size:12.6px}
+.kv:last-child{border-bottom:none}
+.kv .k{color:var(--muted);flex:none}
+.kv .v{color:#fff;text-align:right;font-weight:600;font-family:var(--mono);font-size:11.8px;word-break:break-all}
+.bullets{list-style:none;display:flex;flex-direction:column;gap:9px}
+.bullets li{position:relative;padding-left:19px;font-size:13.6px;line-height:1.56;color:#cdd8ec}
+.bullets li::before{content:"";position:absolute;left:2px;top:.55em;width:7px;height:7px;border-radius:2px;transform:rotate(45deg);background:var(--a,var(--cyan));box-shadow:0 0 10px color-mix(in srgb,var(--a,var(--cyan)) 60%,transparent)}
+.bullets li b{color:#fff}
+.bullets.tight{gap:6px}
+.bullets.tight li{font-size:12.7px;line-height:1.5}
+.bullets.xs li{font-size:12px;line-height:1.45;padding-left:16px}
+.callout{border-left:3px solid var(--a,var(--cyan));background:color-mix(in srgb,var(--a,var(--cyan)) 8%,transparent);padding:10px 14px;border-radius:0 10px 10px 0;font-size:13.2px;line-height:1.55;color:#dbe5f7}
+.callout b{color:#fff}
+.quote{font-size:20px;line-height:1.48;font-weight:700;letter-spacing:-.01em;color:#f1f5ff;text-wrap:balance}
+.quote em{font-style:normal;color:var(--a,var(--cyan))}
+.mono{font-family:var(--mono)}
+.muted{color:var(--muted)}
+.hr{height:1px;background:rgba(255,255,255,.08);margin:4px 0}
+
+/* ---------- feature layout ---------- */
+.feature{display:grid;grid-template-columns:352px minmax(0,1fr);gap:18px;flex:1;min-height:0}
+.feature.wide{grid-template-columns:390px minmax(0,1fr)}
+.feat-left{display:flex;flex-direction:column;gap:11px;min-height:0}
+.feat-right{display:flex;flex-direction:column;gap:11px;min-height:0}
+.monogram{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:900;font-size:19px;letter-spacing:-.02em;color:#06101c;background:linear-gradient(135deg,var(--a,var(--cyan)),#fff);box-shadow:0 8px 24px color-mix(in srgb,var(--a,var(--cyan)) 35%,transparent);flex:none}
+.title-row{display:flex;gap:12px;align-items:center}
+.title-row .t{font-size:29px;font-weight:850;letter-spacing:-.02em;line-height:1.05;color:#fff}
+.title-row .st{font-size:11.5px;color:var(--muted);font-family:var(--mono);margin-top:3px}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.metric{padding:10px 10px 9px;border-radius:11px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;gap:3px}
+.metric .n{font-size:21px;font-weight:800;letter-spacing:-.02em;color:var(--a,var(--cyan));line-height:1;font-variant-numeric:tabular-nums}
+.metric .l{font-size:10.2px;line-height:1.3;color:var(--muted)}
+.metrics.m2{grid-template-columns:repeat(2,1fr)}
+.pt{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start}
+.pt .pi{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,var(--a,var(--cyan)) 13%,transparent);border:1px solid color-mix(in srgb,var(--a,var(--cyan)) 30%,transparent);font-size:11px;font-weight:800;color:var(--a,var(--cyan));font-family:var(--mono)}
+.pt .pc h4{font-size:13.8px;font-weight:750;color:#fff;margin-bottom:2px}
+.pt .pc p{font-size:12.6px;line-height:1.5;color:#bccbe3}
+.pt .pc p b{color:#fff}
+
+/* ---------- flow / stack diagrams ---------- */
+.flow{display:flex;align-items:stretch;gap:8px}
+.flow .fnode{flex:1;min-width:0;padding:9px 11px;border-radius:11px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09)}
+.flow .fnode .ft{font-size:11.6px;font-weight:750;color:#fff;line-height:1.25}
+.flow .fnode .fd{font-size:10.4px;color:var(--muted);line-height:1.35;margin-top:2px}
+.flow .far{flex:none;display:grid;place-items:center;color:var(--a,var(--cyan));font-size:16px;font-weight:700;opacity:.8}
+.flow .fnode.hot{border-color:color-mix(in srgb,var(--a,var(--cyan)) 40%,transparent);background:color-mix(in srgb,var(--a,var(--cyan)) 10%,transparent)}
+
+.stack{display:flex;flex-direction:column;gap:9px}
+.stack .sl{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);border-left:3px solid var(--a,var(--cyan))}
+.stack .sl .sn{font-size:10.5px;font-family:var(--mono);color:var(--dim);width:20px}
+.stack .sl .stt{font-size:13.5px;font-weight:750;color:#fff;line-height:1.2}
+.stack .sl .sd{font-size:11px;color:var(--muted);line-height:1.3}
+.stack .sl:nth-child(2){margin-left:14px}
+.stack .sl:nth-child(3){margin-left:28px}
+.stack .sl:nth-child(4){margin-left:42px}
+
+/* ---------- chips / lanes ---------- */
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:9px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.085);font-size:12.3px;font-weight:650;color:#dbe4f5;line-height:1.2;white-space:nowrap}
+.chip .s{font-size:10px;color:var(--muted);font-weight:600;font-family:var(--mono)}
+.chip.hot{background:color-mix(in srgb,var(--a,var(--cyan)) 12%,transparent);border-color:color-mix(in srgb,var(--a,var(--cyan)) 38%,transparent);color:#fff}
+
+.lanes{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
+.lane{display:grid;grid-template-columns:208px minmax(0,1fr);gap:12px;padding:11px 13px;border-radius:15px;background:linear-gradient(90deg,rgba(255,255,255,.045),rgba(255,255,255,.015));border:1px solid var(--line);border-left:3px solid var(--a,var(--cyan));align-items:center;flex:1;min-height:0}
+.lane .ll{display:flex;flex-direction:column;gap:3px}
+.lane .ll .ln{font-size:10px;font-family:var(--mono);letter-spacing:.12em;color:var(--a,var(--cyan));font-weight:700}
+.lane .ll .lt{font-size:14.5px;font-weight:800;color:#fff;line-height:1.2}
+.lane .ll .ld{font-size:10.6px;color:var(--muted);line-height:1.3}
+
+/* ---------- timeline ---------- */
+.timeline{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;position:relative;padding-top:16px}
+.timeline::before{content:"";position:absolute;left:0;right:0;top:21px;height:1px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--a,var(--cyan)) 60%,transparent),transparent)}
+.tl{position:relative;padding:0 8px 0 0}
+.tl .dot{width:11px;height:11px;border-radius:50%;background:var(--a,var(--cyan));box-shadow:0 0 0 4px color-mix(in srgb,var(--a,var(--cyan)) 16%,transparent);margin:5px 0 10px}
+.tl .d{font-family:var(--mono);font-size:11px;color:var(--a,var(--cyan));font-weight:700;letter-spacing:.02em}
+.tl .x{font-size:11.6px;line-height:1.42;color:#c3d0e7;margin-top:3px}
+.tl .x b{color:#fff;display:block;font-size:12.2px}
+
+/* ---------- tables ---------- */
+.tblwrap{background:rgba(255,255,255,.028);border:1px solid var(--line);border-radius:15px;padding:2px 6px;overflow:hidden}
+.tbl{width:100%;border-collapse:collapse;font-size:12.2px;line-height:1.4}
+.tbl th{text-align:left;font-size:10.6px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;padding:9px 9px 7px;border-bottom:1px solid rgba(255,255,255,.13);white-space:nowrap}
+.tbl td{padding:7px 9px;border-bottom:1px solid rgba(255,255,255,.06);vertical-align:top;color:#c6d2e8}
+.tbl tr:last-child td{border-bottom:none}
+.tbl td.n{color:#fff;font-weight:750;white-space:nowrap}
+.tbl td.n small{display:block;font-weight:500;color:var(--muted);font-size:10.2px;font-family:var(--mono);margin-top:1px}
+.tbl td .m{color:var(--a,var(--cyan));font-weight:700}
+.tbl.tight td{padding:5.5px 8px}
+.tbl.tight th{padding:8px 8px 6px}
+.tbl.xs{font-size:11.4px}
+.tbl.xs td{padding:5px 7px}
+.tbl.xs th{padding:7px 7px 5px;font-size:10px}
+
+/* ---------- cover & section ---------- */
+.cover{padding:0}
+.cover .cover-grid{position:absolute;inset:0;display:grid;grid-template-columns:1.28fr .72fr;align-items:center;padding:0 76px 0 72px;gap:20px}
+.cover h1{font-size:72px;line-height:1.08;font-weight:900;letter-spacing:-.028em;margin:18px 0 20px}
+.cover .grad{background:linear-gradient(100deg,var(--cyan) 5%,var(--violet) 55%,var(--fuchsia));-webkit-background-clip:text;background-clip:text;color:transparent}
+.cover .lead{font-size:18.5px;line-height:1.65;color:#c4d1e8;max-width:760px}
+.cover .lead b{color:#fff}
+.cover-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:30px}
+.cover-meta span{font-size:11.5px;font-family:var(--mono);color:#a9b8d2;padding:6px 11px;border-radius:99px;border:1px solid rgba(255,255,255,.11);background:rgba(255,255,255,.035)}
+.cover-art{position:relative;display:flex;flex-direction:column;gap:12px;padding:24px 22px;border-radius:22px;background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.015));border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.cover-art .ca-lab{font-size:10px;font-family:var(--mono);letter-spacing:.18em;color:var(--dim);text-transform:uppercase;margin-bottom:2px}
+.cover-art .sl{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border-radius:11px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);border-left:3px solid var(--c)}
+.cover-art .sl .l{font-size:10px;font-family:var(--mono);color:var(--c);letter-spacing:.06em;font-weight:700}
+.cover-art .sl .t{font-size:13.5px;font-weight:750;color:#fff}
+.cover-art .sl .d{font-size:10.5px;color:var(--muted);text-align:right;font-family:var(--mono)}
+
+.section{--a:var(--violet)}
+.section .sec-grid{flex:1;display:grid;grid-template-columns:300px minmax(0,1fr);gap:34px;align-items:center}
+.section .letter{font-size:280px;line-height:.8;font-weight:900;letter-spacing:-.06em;background:linear-gradient(160deg,var(--a),rgba(255,255,255,.08) 85%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 50px color-mix(in srgb,var(--a) 22%,transparent))}
+.section h2{font-size:56px;line-height:1.08;font-weight:900;letter-spacing:-.025em;margin:10px 0 14px}
+.section .desc{font-size:17px;line-height:1.65;color:#c4d1e8;max-width:720px}
+.section .sec-chips{margin-top:22px}
+.section .sec-stats{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.section .sec-stat{padding:9px 14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.section .sec-stat b{display:block;font-size:22px;color:var(--a);letter-spacing:-.02em;line-height:1.1}
+.section .sec-stat span{font-size:10.5px;color:var(--muted)}
+
+/* ---------- code ---------- */
+.code{font-family:var(--mono);font-size:11.4px;line-height:1.62;color:#c7d5ee;background:rgba(3,6,14,.7);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:11px 13px;overflow:hidden;white-space:pre}
+.code .c{color:#5f7194}.code .k{color:#67e8f9}.code .s{color:#fcd34d}.code .p{color:#c4b5fd}
+
+/* ---------- misc ---------- */
+.row{display:flex;gap:12px;align-items:center}
+.between{justify-content:space-between}
+.wrap{flex-wrap:wrap}
+.numlist{list-style:none;display:flex;flex-direction:column;gap:10px}
+.numlist li{display:grid;grid-template-columns:30px 1fr;gap:10px;font-size:12.8px;line-height:1.5;color:#c7d3e9}
+.numlist li .nn{font-family:var(--mono);font-size:11.5px;font-weight:800;color:var(--a,var(--cyan));padding-top:2px}
+.numlist li b{color:#fff}
+.statrow{display:flex;gap:10px}
+.stat{flex:1;padding:11px 13px;border-radius:13px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07)}
+.stat .n{font-size:23px;font-weight:850;letter-spacing:-.02em;color:var(--a,var(--cyan));line-height:1}
+.stat .l{font-size:10.5px;color:var(--muted);line-height:1.35;margin-top:4px}
+.megabadge{display:inline-flex;align-items:center;gap:10px;padding:7px 12px;border-radius:99px;background:color-mix(in srgb,var(--a,var(--cyan)) 10%,transparent);border:1px solid color-mix(in srgb,var(--a,var(--cyan)) 30%,transparent);font-size:11.5px;font-weight:650;color:#dce6f7}
+.megabadge .d{width:7px;height:7px;border-radius:50%;background:var(--a,var(--cyan));box-shadow:0 0 10px var(--a,var(--cyan))}
+.ic{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:9px;background:color-mix(in srgb,var(--a,var(--cyan)) 13%,transparent);border:1px solid color-mix(in srgb,var(--a,var(--cyan)) 28%,transparent);font-family:var(--mono);font-size:11px;font-weight:800;color:var(--a,var(--cyan))}
+
+/* ---------- chrome (overlay) ---------- */
+#chrome{position:absolute;inset:0;z-index:60;pointer-events:none}
+#chrome .brand{position:absolute;left:60px;bottom:23px;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.30);font-weight:650}
+#chrome .sect{position:absolute;left:50%;bottom:23px;transform:translateX(-50%);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.30);font-weight:650;white-space:nowrap}
+#chrome .count{position:absolute;right:60px;bottom:19px;font-size:12px;color:rgba(255,255,255,.5);font-variant-numeric:tabular-nums;font-family:var(--mono)}
+#chrome .count b{color:#fff;font-weight:700}
+#chrome .nav{position:absolute;right:130px;bottom:15px;display:flex;gap:6px;pointer-events:auto}
+#chrome .nav button{width:28px;height:28px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#cbd5e1;font-size:14px;cursor:pointer;display:grid;place-items:center;transition:.2s}
+#chrome .nav button:hover{background:rgba(255,255,255,.12);color:#fff}
+#chrome .hint{position:absolute;right:60px;bottom:23px;font-size:10px;color:rgba(255,255,255,.22);letter-spacing:.04em}
+
+#progress{position:fixed;left:0;top:0;height:3px;width:0;background:linear-gradient(90deg,var(--cyan),var(--violet));z-index:200;transition:width .3s ease;box-shadow:0 0 12px rgba(34,211,238,.5)}
+
+/* ---------- overview ---------- */
+#overview{position:fixed;inset:0;z-index:150;background:rgba(4,6,13,.94);backdrop-filter:blur(10px);display:none;flex-direction:column;padding:26px 34px}
+#overview.open{display:flex}
+#overview .ov-head{display:flex;justify-content:space-between;align-items:center;flex:none;margin-bottom:16px}
+#overview .ov-title{font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:#dbe4f5;font-weight:700}
+#overview .ov-close{font-size:12px;color:var(--muted);cursor:pointer;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:6px 10px;background:rgba(255,255,255,.04)}
+#overview .ov-grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,280px);justify-content:center;gap:14px;padding:4px 4px 20px}
+#overview .ov-thumb{position:relative;height:158px;border-radius:11px;overflow:hidden;border:1px solid rgba(255,255,255,.10);cursor:pointer;background:#080c18;flex:none;transition:.2s}
+#overview .ov-thumb:hover{border-color:var(--cyan);transform:translateY(-2px)}
+#overview .ov-thumb.cur{border-color:var(--cyan);box-shadow:0 0 0 2px rgba(34,211,238,.35)}
+#overview .ov-thumb .inner{width:1280px;height:720px;transform:scale(.21875);transform-origin:top left;pointer-events:none}
+#overview .ov-thumb .slide{position:relative;inset:auto;opacity:1!important;visibility:visible!important;transform:none!important;transition:none}
+#overview .ov-thumb .num{position:absolute;right:8px;bottom:6px;font-family:var(--mono);font-size:10px;color:rgba(255,255,255,.65);background:rgba(0,0,0,.55);padding:2px 6px;border-radius:6px;z-index:5}
+#overview .ov-thumb .lab{position:absolute;left:8px;bottom:6px;font-size:11px;font-weight:650;color:#fff;background:rgba(0,0,0,.55);padding:2px 6px;border-radius:6px;z-index:5;max-width:78%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- print ---------- */
+@media print{
+  @page{size:1280px 720px;margin:0}
+  html,body{background:#05070f!important;width:1280px;height:auto;overflow:visible}
+  #viewport{position:static;inset:auto;overflow:visible;background:none}
+  #stage{position:static;left:auto;top:auto;width:1280px;height:auto;transform:none!important}
+  .slide{position:relative;inset:auto;display:flex!important;opacity:1!important;visibility:visible!important;transform:none!important;break-after:page;page-break-after:always;transition:none}
+  #chrome,#overview,#progress{display:none!important}
+}
+
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div id="viewport">
+  <div id="stage">
+<!-- ============ 01 COVER ============ -->
+<section class="slide cover a-cyan" id="s1" data-sec="COVER · 封面" data-title="当 Agent 成为操作系统的新负载">
+  <div class="cover-grid">
+    <div>
+      <div class="kicker" style="font-size:12.5px">2026 · AGENT-NATIVE OS LANDSCAPE</div>
+      <h1>当 Agent 成为<br><span class="grad">操作系统的新负载</span></h1>
+      <p class="lead">从 <b>LayerFS</b> 出发，一次性看清 2026 年最值得关注的 40+ 个项目：为 Agent 重建文件系统、把沙箱做成进程、让推理跑进 ring&nbsp;0。</p>
+      <div class="cover-meta">
+        <span>窗口 2025.12 – 2026.12</span>
+        <span>GitHub · arXiv · OSDI'26 / SOSP'26</span>
+        <span>50+ 手选项目</span>
+        <span>2026-12-27</span>
+      </div>
+    </div>
+    <aside class="cover-art">
+      <div class="ca-lab">The new stack · 每一层都在 2026 被重写</div>
+      <div class="sl" style="--c:#e2e8f0;border-left-color:#e2e8f0"><div><div class="l" style="color:#cbd5e1">AGENT</div><div class="t">Claude Code · Codex · MCP · shell</div></div><div class="d">prompt → intent</div></div>
+      <div class="sl" style="--c:#fb7185;border-left-color:#fb7185"><div><div class="l" style="color:#fb7185">SANDBOX</div><div class="t">microVM · namespaces · Landlock</div></div><div class="d">0.79 ms – 150 ms</div></div>
+      <div class="sl" style="--c:#22d3ee;border-left-color:#22d3ee"><div><div class="l" style="color:#22d3ee">WORKSPACE</div><div class="t">FUSE / NFS · branch · commit</div></div><div class="d">CoW · checkpoint</div></div>
+      <div class="sl" style="--c:#a78bfa;border-left-color:#a78bfa"><div><div class="l" style="color:#a78bfa">STORE</div><div class="t">SQLite · PostgreSQL · Git · S3</div></div><div class="d">durable authority</div></div>
+      <div class="sl" style="--c:#fbbf24;border-left-color:#fbbf24"><div><div class="l" style="color:#fbbf24">GPU / KERNEL</div><div class="t">ring 0 · sched_ext · KV cache</div></div><div class="d">ModelOS · GCPU · 3FS</div></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ 02 TL;DR ============ -->
+<section class="slide a-cyan" id="s2" data-sec="EXECUTIVE SUMMARY · 执行摘要" data-title="五个判断">
+  <header class="s-head">
+    <div class="kicker">Executive summary <span class="sep">/ 先看结论</span></div>
+    <h2 class="h2">五个判断：<em>2026 的主线</em>是把 Agent 的不确定性关进接口</h2>
+  </header>
+  <div class="s-body">
+    <div class="grid" style="grid-template-columns:1.55fr .82fr;flex:1;min-height:0">
+      <ol class="numlist" style="gap:12px;justify-content:space-between">
+        <li><span class="nn">01</span><div><b>LayerFS 不是孤例。</b>2026 年出现了“Agent 工作区”这一新品类：可挂载、可提交、可回滚。FUSE 成为事实上的 ABI，近 43 个“FUSE × Agent”仓库在 2025-06 之后创建（GitHub Search）。</div></li>
+        <li><span class="nn">02</span><div><b>文件系统开始补 OS 原语。</b>checkpoint / branch / fork / commit / rollback 被搬进命名空间（<span class="mono">/@branch</span>、<span class="mono">.undo/</span>、<span class="mono">/ctx</span>）和 CLI；用户态做 CoW，内核态做 staging 与逐命令快照。</div></li>
+        <li><span class="nn">03</span><div><b>沙箱 = Agent 的进程。</b>microVM 成为默认隔离边界：zeroboot 0.79 ms 创建、OpenSandbox Fast Sandbox 65.3 ms P50、单 Fastlet 800 个并发 microVM。snapshot / fork / wake-on-traffic 成为标配。</div></li>
+        <li><span class="nn">04</span><div><b>内核开始感知 Agent。</b>Landlock + seccomp 成为策略沙箱底座（OpenShell）；<span class="mono">sched_ext</span> + <span class="mono">memcg_bpf_ops</span> 把限额做到 tool-call 粒度（AgentCgroup）；LLM 只输出 BPF 策略索引，920 ns 完成切换（AKTS）。</div></li>
+        <li><span class="nn">05</span><div><b>推理走向 OS 化。</b>ModelOS 无进程、无用户态、无文件系统，ring&nbsp;0 直驱 GPU；GCPU 把整台 Agent 电脑放进 GPU；KV cache 下沉为文件系统层（3FS · LMCache · CacheFS · vLLM FS tier）。</div></li>
+      </ol>
+      <aside class="panel glow" style="display:flex;flex-direction:column;gap:14px">
+        <div class="quote" style="font-size:21px">“把 Agent 的不确定性，<em>关进内核与文件系统的确定性接口里</em>。”</div>
+        <div class="hr"></div>
+        <div class="metrics m2" style="grid-template-columns:1fr 1fr;gap:8px">
+          <div class="metric"><div class="n">19,345</div><div class="l">GitHub 仓库：<span class="mono">agent sandbox</span><br>2025-09 之后创建</div></div>
+          <div class="metric"><div class="n">452</div><div class="l">仓库：<span class="mono">agent operating system llm</span><br>2025-01 之后创建</div></div>
+          <div class="metric"><div class="n">43</div><div class="l">仓库：<span class="mono">fuse filesystem agent</span><br>2025-06 之后创建</div></div>
+          <div class="metric"><div class="n">40+</div><div class="l">本 deck 手选项目<br>覆盖 4 条赛道</div></div>
+        </div>
+        <div class="note" style="margin-top:auto">计数口径：GitHub Search API，按 stars 降序，检索日 2026-12-27；包含主题词匹配噪声，仅用于感知规模。</div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 03 LAYERFS ============ -->
+<section class="slide a-cyan" id="s3" data-sec="A · AGENT 文件系统" data-title="坐标：LayerFS 是什么">
+  <header class="s-head">
+    <div class="kicker">Baseline <span class="sep">/ 基准坐标</span></div>
+    <h2 class="h2">LayerFS：把 <em>branch / commit</em> 做成 Agent 可直接挂载的工作区</h2>
+  </header>
+  <div class="s-body">
+    <div class="feature">
+      <div class="feat-left">
+        <div class="panel glow" style="display:flex;flex-direction:column;gap:10px">
+          <div class="title-row">
+            <div class="monogram">LF</div>
+            <div><div class="t">LayerFS</div><div class="st">Ephemeral-AI-Lab/layerfs · layerfs.ai</div></div>
+          </div>
+          <p class="c-desc"><b>Ephemeral Workspaces. Durable Shared History.</b> 每个 Agent 挂载完整可写 Workspace，绑定共享的已提交历史；干完活、提交、消失。</p>
+          <div>
+            <div class="kv"><span class="k">创建</span><span class="v">2026-08-10</span></div>
+            <div class="kv"><span class="k">Stars</span><span class="v">3,483</span></div>
+            <div class="kv"><span class="k">License / Lang</span><span class="v">MIT · Rust</span></div>
+            <div class="kv"><span class="k">最新版本</span><span class="v">v2.0.0 · 2026-12-12</span></div>
+          </div>
+        </div>
+        <div class="metrics">
+          <div class="metric"><div class="n">0</div><div class="l">拷贝底座<br>直接挂历史</div></div>
+          <div class="metric"><div class="n">2</div><div class="l">内核路由<br>FUSE / NFSv3</div></div>
+          <div class="metric"><div class="n">85</div><div class="l">calls · 10 families<br>CLI/Node/Py/MCP</div></div>
+        </div>
+      </div>
+      <div class="feat-right">
+        <div class="flow">
+          <div class="fnode"><div class="ft">Store</div><div class="fd">SQLite / PostgreSQL<br>Branch · Commit · compact</div></div>
+          <div class="far">→</div>
+          <div class="fnode"><div class="ft">Daemon</div><div class="fd">按 Store 起一个<br>serves Workspaces</div></div>
+          <div class="far">→</div>
+          <div class="fnode hot"><div class="ft">Workspace</div><div class="fd">FUSE / loopback NFSv3<br>可写 · 已提交 base</div></div>
+          <div class="far">→</div>
+          <div class="fnode"><div class="ft">Sandbox / Agent</div><div class="fd">namespaces / process<br>exec → commit → 销毁</div></div>
+        </div>
+        <ul class="bullets tight" style="flex:1;justify-content:space-between">
+          <li><b>不拷贝底座。</b>Workspace 是整棵树：tracked、ignored、依赖与 <span class="mono">.git</span> 都在；挂载只绑定已提交历史，所以依赖随每个 mount 一起到达。</li>
+          <li><b>写入即提交。</b>每次 <span class="mono">fs.write / edit / apply</span> 与 <span class="mono">workspace.commit</span> 成为一个 Commit，落在 Agent 自己的 Branch；可 branch、rewind、merge。Bash 工具 = <span class="mono">mount → exec → commit → unmount</span>。</li>
+          <li><b>存储与计算分离。</b>Store 是唯一需要持久的部分（SQLite 文件或 PostgreSQL）；Sandbox 用完即弃。本机、Docker、Apple container、Lima VM 共享同一个 Store；v2 支持 compact、备份到 Cloudflare R2 / MinIO。</li>
+          <li><b>两条内核路由。</b>Linux host 走 FUSE：<span class="mono">/dev/fuse</span>，patched fuser 0.18，可选 <span class="mono">--writeback</span>，<span class="mono">fusermount3</span> 让普通用户免 root；macOS host 走 loopback NFSv3。一个 Workspace 同时只由一条路由服务。</li>
+          <li><b>v2.0 的工程信号。</b>把“每 Agent 一个沙箱”做成命名环境，带 CPU / 内存 / pids 限额；同一个 call table 暴露给 CLI、Node、Python 与 MCP —— 这是 Agent OS 层开始产品化的标志。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="note">来源：layerfs.ai/docs（Introduction / Core ideas / Agent SDK / Platform）、GitHub Ephemeral-AI-Lab/layerfs、Release v2.0.0（2026-12-12）、docs/architecture/engine/kernel-routes/fuse.md。</div>
+  </div>
+</section>
+
+<!-- ============ 04 WHY 2026 ============ -->
+<section class="slide a-rose" id="s4" data-sec="WHY NOW · 为什么是 2026" data-title="三个结构性变化">
+  <header class="s-head">
+    <div class="kicker">Why now <span class="sep">/ 为什么是 2026</span></div>
+    <h2 class="h2">三个结构性变化，同时把 <em>文件系统、沙箱、GPU</em> 推向 OS 层</h2>
+  </header>
+  <div class="s-body">
+    <div class="grid g3" style="flex:1;min-height:0">
+      <article class="card" style="--a:#fb7185;gap:9px">
+        <div class="c-top"><div><div class="c-name">新的不可靠调用者</div><div class="c-org">unreliable writer</div></div><div class="ic">01</div></div>
+        <p class="c-desc">写入者从“工程师”变成了会幻觉、会被 prompt injection 的模型。一次误删，可能毁掉数小时不可复现的 Agent 状态。</p>
+        <ul class="c-list">
+          <li>YoloFS 调研 <b>290 起</b>公开的 Agent 文件误用，<b>40%</b> 的损害不可恢复。</li>
+          <li>6 个主流 harness 中只有 2 个默认开启沙箱，且都允许“顺手重跑”。</li>
+          <li>GhostApproval（Wiz，2026-07）说明审批提示本身也可被绕开。</li>
+        </ul>
+        <div class="c-foot"><span class="tag a">需要：staging · rollback · 渐进权限</span></div>
+      </article>
+      <article class="card" style="--a:#22d3ee;gap:9px">
+        <div class="c-top"><div><div class="c-name">沙箱成为新的“进程”</div><div class="c-org">sandbox-as-process</div></div><div class="ic">02</div></div>
+        <p class="c-desc">Agent 的生命周期变成：<span class="mono">create → mount → exec → snapshot/fork → wake → commit → destroy</span>，按 tool-call 计量与限额。</p>
+        <ul class="c-list">
+          <li>microVM 给每个任务独立内核，快照把冷启动压到亚毫秒（zeroboot 0.79 ms）。</li>
+          <li>Sandstorm 把空闲沙箱 freeze / snapshot 到盘，单机密度提升数量级。</li>
+          <li>sandbox 可被 fork 成 N 个分支做 <b>best-of-N</b> 探索，再 first-commit-wins。</li>
+        </ul>
+        <div class="c-foot"><span class="tag a">需要：snapshot · fork · wake-on-traffic</span></div>
+      </article>
+      <article class="card" style="--a:#a78bfa;gap:9px">
+        <div class="c-top"><div><div class="c-name">模型成为新的“硬件用户”</div><div class="c-org">model-as-workload</div></div><div class="ic">03</div></div>
+        <p class="c-desc">decode 是内存密集、算力长期空闲的负载；KV cache 必须像内存一样分页、换出、共享、跨机复用。</p>
+        <ul class="c-list">
+          <li>OpenInfer 实测：decode 阶段 math unit 只有 <b>6–11%</b> 时间在忙。</li>
+          <li>ModelOS 在 RTX 5090 上可把 31.44 GiB 给模型；vLLM（利用率 0.85）是 28.85 GiB。</li>
+          <li>DeepSeek 3FS 用 300 节点存约 <b>100 PiB</b> KV cache，日均读 6.3 TiB/s。</li>
+        </ul>
+        <div class="c-foot"><span class="tag a">需要：OS 级调度 · tiering · KV 文件系统</span></div>
+      </article>
+    </div>
+    <div class="timeline" style="--a:#22d3ee">
+      <div class="tl"><div class="dot"></div><div class="d">2025.12</div><div class="x"><b>OpenSandbox</b>smolvm 开源</div></div>
+      <div class="tl"><div class="dot"></div><div class="d">2026.01–02</div><div class="x"><b>AgentCgroup</b>BranchFS · Gondolin · TigerFS</div></div>
+      <div class="tl"><div class="dot"></div><div class="d">2026.04</div><div class="x"><b>CubeSandbox</b>YoloFS 论文</div></div>
+      <div class="tl"><div class="dot"></div><div class="d">2026.05–06</div><div class="x"><b>Mirage · Sandstorm</b>Factory VFS · ContextFS</div></div>
+      <div class="tl"><div class="dot"></div><div class="d">2026.08</div><div class="x"><b>LayerFS 开源</b>@cloudflare/computer</div></div>
+      <div class="tl"><div class="dot"></div><div class="d">2026.10–11</div><div class="x"><b>ModelOS · CacheFS</b>OpenInfer 论文</div></div>
+      <div class="tl"><div class="dot"></div><div class="d">2026.12</div><div class="x"><b>LayerFS 2.0</b>ModelOS 论文 · GCPU · Survey</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 LANDSCAPE ============ -->
+<section class="slide a-violet" id="s5" data-sec="LANDSCAPE · 全景地图" data-title="四条赛道">
+  <header class="s-head">
+    <div class="kicker">Landscape map <span class="sep">/ 全景地图</span></div>
+    <h2 class="h2">四条赛道，一个共同方向：<em>把 Agent 的运行状态做成可管理的系统对象</em></h2>
+  </header>
+  <div class="s-body">
+    <div class="lanes">
+      <div class="lane" style="--a:#22d3ee">
+        <div class="ll"><div class="ln">/ 01</div><div class="lt">Agent 文件系统</div><div class="ld">FUSE · NFS · 内核模块 · 数据库后端</div></div>
+        <div class="chips">
+          <span class="chip hot">LayerFS <span class="s">3.5k★</span></span><span class="chip">BranchFS</span><span class="chip">ContextFS <span class="s">48★</span></span><span class="chip">Factory VFS <span class="s">23★</span></span><span class="chip">Drive9 <span class="s">132★</span></span><span class="chip">AgentFS (Turso) <span class="s">3.6k★</span></span><span class="chip">TigerFS</span><span class="chip">YoloFS <span class="s">34★</span></span><span class="chip">Mirage <span class="s">4.1k★</span></span><span class="chip">Airstore <span class="s">190★</span></span><span class="chip">ArtifactFS <span class="s">1.3k★</span></span><span class="chip">Cloudflare computer <span class="s">10k★</span></span>
+        </div>
+      </div>
+      <div class="lane" style="--a:#fb7185">
+        <div class="ll"><div class="ln">/ 02</div><div class="lt">执行沙箱与运行时</div><div class="ld">microVM · 策略沙箱 · K8s 编排</div></div>
+        <div class="chips">
+          <span class="chip hot">OpenSandbox <span class="s">18.6k★</span></span><span class="chip hot">CubeSandbox <span class="s">13.7k★</span></span><span class="chip">BoxLite <span class="s">2.8k★</span></span><span class="chip">microsandbox <span class="s">9.6k★</span></span><span class="chip">smolvm <span class="s">7.5k★</span></span><span class="chip">zeroboot <span class="s">2.5k★</span></span><span class="chip">Sandstorm <span class="s">6.0k★</span></span><span class="chip">OpenShell <span class="s">~22k★</span></span><span class="chip">nono <span class="s">5.6k★</span></span><span class="chip">K8s Agent Sandbox <span class="s">5.0k★</span></span><span class="chip">Gondolin <span class="s">2.6k★</span></span>
+        </div>
+      </div>
+      <div class="lane" style="--a:#fbbf24">
+        <div class="ll"><div class="ln">/ 03</div><div class="lt">推理 OS 与 KV 存储</div><div class="ld">ring 0 · GPU 调度 · KV offload</div></div>
+        <div class="chips">
+          <span class="chip hot">ModelOS <span class="s">116★</span></span><span class="chip hot">GCPU <span class="s">369★</span></span><span class="chip">jitllm <span class="s">64★</span></span><span class="chip">OpenInfer</span><span class="chip">TokenSpeed <span class="s">3.1k★</span></span><span class="chip">AIOS <span class="s">6.7k★</span></span><span class="chip">LMCache <span class="s">12.7k★</span></span><span class="chip">Mooncake <span class="s">7.4k★</span></span><span class="chip">kvcached <span class="s">2.0k★</span></span><span class="chip">3FS</span><span class="chip">CacheFS <span class="s">24★</span></span><span class="chip">vLLM FS tier</span>
+        </div>
+      </div>
+      <div class="lane" style="--a:#a78bfa">
+        <div class="ll"><div class="ln">/ 04</div><div class="lt">内核与可编程调度</div><div class="ld">Landlock · sched_ext · eBPF</div></div>
+        <div class="chips">
+          <span class="chip hot">AgentCgroup</span><span class="chip">SchedCP <span class="s">126★</span></span><span class="chip">AKTS</span><span class="chip">OpenShell · Landlock</span><span class="chip">YoloFS（内核模块）</span><span class="chip">DeltaFS · DeltaBox</span><span class="chip">memcg_bpf_ops</span><span class="chip">sched_ext</span><span class="chip">PruneFS <span class="s">arXiv</span></span>
+        </div>
+      </div>
+    </div>
+    <div class="note">同一项目可跨赛道：OpenShell 既是策略沙箱也依赖内核 LSM；YoloFS 既是文件系统也是内核模块；3FS 既是分布式文件系统也是 KV cache 层。★ 为 GitHub star，截至 2026-12-27；OpenShell 为 2026-12 第三方对比文章所引数值。</div>
+  </div>
+</section>
+
+<!-- ============ 06 SECTION A ============ -->
+<section class="slide section a-cyan" id="s6" data-sec="SECTION A · AGENT 文件系统" data-title="Agent 文件系统：六种流派">
+  <div class="sec-grid">
+    <div class="letter">A</div>
+    <div>
+      <div class="kicker">Section A <span class="sep">/ 赛道一</span></div>
+      <h2>Agent 文件系统</h2>
+      <p class="desc">把 Git 的 <b>branch / commit</b>、overlay 的 <b>CoW 快照</b>、对象存储的 <b>远端权威</b>，做成 Agent 可以直接 <span class="mono">ls</span>、<span class="mono">grep</span>、<span class="mono">git</span> 的 POSIX 工作区。</p>
+      <div class="chips sec-chips">
+        <span class="chip hot">Passthrough 直通</span><span class="chip hot">In-kernel layers 内核层</span><span class="chip hot">Userspace CoW 用户态</span><span class="chip hot">Database-backed 数据库</span><span class="chip hot">Tool-level namespace 工具层</span><span class="chip hot">Remote store 远端</span>
+      </div>
+      <div class="sec-stats">
+        <div class="sec-stat"><b>43</b><span>FUSE × Agent 仓库<br>2025-06 后创建</span></div>
+        <div class="sec-stat"><b>17 + 3</b><span>Survey 收录的<br>系统 + 研究原型</span></div>
+        <div class="sec-stat"><b>6</b><span>种设计流派<br>按“写路径”划分</span></div>
+        <div class="sec-stat"><b>3.5k★</b><span>LayerFS<br>本赛道热度基准</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 07 FAMILIES ============ -->
+<section class="slide a-cyan" id="s7" data-sec="A · AGENT 文件系统" data-title="六大家族：写路径决定流派">
+  <header class="s-head">
+    <div class="kicker">Taxonomy <span class="sep">/ 分类框架</span></div>
+    <h2 class="h2">六大家族：<em>写路径</em>决定流派</h2>
+  </header>
+  <div class="s-body">
+    <div class="tblwrap" style="flex:1;min-height:0;display:flex">
+      <table class="tbl tight" style="width:100%;align-self:stretch">
+        <thead><tr><th style="width:17%">家族</th><th style="width:22%">代表项目</th><th style="width:23%">写路径 / 机制</th><th style="width:20%">历史与回滚</th><th style="width:18%">权威副本</th></tr></thead>
+        <tbody>
+          <tr><td class="n">Passthrough<span style="display:block;font-weight:500;color:var(--muted);font-size:10.5px">直通宿主</span></td><td>MCP Filesystem Server、Claude Code</td><td>宿主 FS / shell；协议工具转发，目录白名单</td><td>无；transcript、编辑前副本</td><td>本地宿主</td></tr>
+          <tr><td class="n">In-kernel layers<span style="display:block;font-weight:500;color:var(--muted);font-size:10.5px">内核层</span></td><td>YoloFS、DeltaFS（DeltaBox）</td><td>叠在 ext4/xfs/btrfs 上的栈式内核 FS；POSIX</td><td>staging + commit；逐命令快照；每 checkpoint 一层</td><td>本地</td></tr>
+          <tr><td class="n">Userspace CoW<span style="display:block;font-weight:500;color:var(--muted);font-size:10.5px">用户态</span></td><td>BranchFS、ContextFS、Sandlock</td><td>FUSE 或系统调用拦截；CoW delta / upper 目录</td><td>branch + atomic commit；checkpoint + blake3 CAS</td><td>本地</td></tr>
+          <tr><td class="n">Database-backed<span style="display:block;font-weight:500;color:var(--muted);font-size:10.5px">数据库</span></td><td>AgentFS（Turso）、TigerFS</td><td>FUSE / NFS / SDK；每个文件是 SQLite 行或 PG 行</td><td>文件拷贝 + 审计表；ACID 事务、.log、.undo</td><td>本地 .db 文件 / DB server</td></tr>
+          <tr><td class="n">Tool-level namespace<span style="display:block;font-weight:500;color:var(--muted);font-size:10.5px">工具层</span></td><td>Deep Agents、Mirage、ChromaFs</td><td>框架内路径解析 + 模拟 shell；不用挂载</td><td>随 backend；workspace archive；只读</td><td>各 mount / 远端 DB</td></tr>
+          <tr><td class="n">Remote stores<span style="display:block;font-weight:500;color:var(--muted);font-size:10.5px">远端服务</span></td><td>JuiceFS、Archil、Box Mount、Claude memory、Cloudflare Artifacts、Letta MemFS</td><td>FUSE / CSI / 同步目录 / Git；本地是工作副本</td><td>各异：commit/fork、checkpoint、版本、不可变写</td><td>远端服务 / Git 仓库</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note"><b>框架来源：</b>Rohan Puri, “Filesystems for AI Agents: A Survey of Architectural Patterns and Open Design Questions”, arXiv:2612.31379（2026-12-18），Table 1 与 §4.1；已压缩改写。Sandlock、DeltaFS、Archil、Letta MemFS 等未在本 deck 单独展开，但保留在分类与对比中。</div>
+  </div>
+</section>
+
+<!-- ============ 08 MIRAGE ============ -->
+<section class="slide a-fuchsia" id="s8" data-sec="A · AGENT 文件系统" data-title="Mirage：虚拟终端，而不是挂载点">
+  <header class="s-head">
+    <div class="kicker">Featured project <span class="sep">/ 代表项目 02</span></div>
+    <h2 class="h2">Mirage：不挂载文件系统，而是给 Agent 一个<em>虚拟终端</em></h2>
+  </header>
+  <div class="s-body">
+    <div class="feature">
+      <div class="feat-left">
+        <div class="panel glow" style="display:flex;flex-direction:column;gap:10px;--a:#e879f9">
+          <div class="title-row">
+            <div class="monogram" style="--a:#e879f9">M</div>
+            <div><div class="t">Mirage</div><div class="st">strukto-ai/mirage · strukto.ai</div></div>
+          </div>
+          <p class="c-desc"><b>A virtual terminal and virtual filesystem for AI agents.</b> 把 shell、文件系统、CLI 与“机器”都虚拟化；Agent 只看到一个 shell 与一个根目录。</p>
+          <div>
+            <div class="kv"><span class="k">创建</span><span class="v">2026-05-06</span></div>
+            <div class="kv"><span class="k">Stars</span><span class="v">4,080</span></div>
+            <div class="kv"><span class="k">License / Lang</span><span class="v">Apache-2.0 · TypeScript</span></div>
+            <div class="kv"><span class="k">最新</span><span class="v">v0.1.2 · 2026-12-15</span></div>
+          </div>
+        </div>
+        <div class="metrics" style="--a:#e879f9">
+          <div class="metric"><div class="n">KB</div><div class="l">每个 workspace 内存<br>async，单进程多 Agent</div></div>
+          <div class="metric"><div class="n">~50</div><div class="l">种服务挂进<br>同一个根目录</div></div>
+          <div class="metric"><div class="n">−18~56%</div><div class="l">MCP→虚拟 CLI<br>每任务成本变化</div></div>
+        </div>
+      </div>
+      <div class="feat-right">
+        <ul class="bullets tight" style="flex:1;justify-content:space-between">
+          <li><b>Mount 一切。</b>S3、Google Drive、Slack、Gmail、GitHub、数据库……每类服务由 provider 适配成一个目录：一条 <span class="mono">grep</span> 可以同时扫 S3、Slack 和 Gmail，并在每个服务自己的搜索上执行。</li>
+          <li><b>一切皆 CLI。</b>工具以命令形式出现（<span class="mono">man</span> / <span class="mono">which</span> 可见），profile 决定可见路径与命令权限；计算可路由到进程内的 Monty，或 E2B sandbox。</li>
+          <li><b>可脚本、可迁移、可审计。</b>整个终端用代码或一个配置文件定义；状态放在 RAM、磁盘、Redis 或 S3；每条命令有记录，可导出 OpenTelemetry trace。可部署在 Python/TS 服务、浏览器、Cloudflare Worker 或树莓派。</li>
+          <li><b>VFS-Bench。</b>9 个 Agent benchmark（AutomationBench 600、Gaia2 460、LiveClawBench 75 等）完全通过 Mirage 的虚拟终端运行；Agent 只拿到一个 shell，没有 MCP 工具。</li>
+          <li><b>证据。</b>与 Scale AI 在 Cooperation Bench 的初步实验：把 MCP tool call 换成虚拟 CLI，三个 Claude 模型的单任务成本下降 <b>18–56%</b>，pass³ 相近或更高。</li>
+        </ul>
+        <pre class="code"><span class="c"># 一个 shell，跨三个服务；工具是 CLI，路径是挂载</span>
+ws = Workspace({<span class="s">"/s3"</span>: S3VFS(bucket), <span class="s">"/slack"</span>: SlackVFS(token), <span class="s">"/gmail"</span>: GmailVFS(creds)})
+alice = await ws.session(<span class="s">"alice"</span>, profile=<span class="s">"analyst"</span>)
+await alice.shell(<span class="s">"grep -rlw invoice /s3 /slack /gmail"</span>)   <span class="c"># 一次 grep 扫三个服务</span></pre>
+      </div>
+    </div>
+    <div class="note">来源：strukto-ai/mirage README；strukto.ai/news（Cooperation Bench 初始实验，2026-12-03）；agentvfs/vfs-bench-2 README；VFS-Bench 1.0 博客（2026-10-12）。</div>
+  </div>
+</section>
+
+<!-- ============ 09 COW TRIO ============ -->
+<section class="slide a-violet" id="s9" data-sec="A · AGENT 文件系统" data-title="三条用户态 CoW 路线">
+  <header class="s-head">
+    <div class="kicker">Userspace CoW <span class="sep">/ 三条路线</span></div>
+    <h2 class="h2">BranchFS · ContextFS · Factory VFS：分支语义、内容寻址、<em>会话可迁移</em></h2>
+  </header>
+  <div class="s-body">
+    <div class="grid g3" style="flex:1;min-height:0">
+      <article class="card" style="--a:#22d3ee">
+        <div class="c-top"><div><div class="c-name">BranchFS</div><div class="c-org">multikernel/branchfs · 2026-02-02 · Rust FUSE</div></div><span class="tag a">论文开源</span></div>
+        <p class="c-desc"><b>给 Agent 的每条探索线一个分支。</b><span class="mono">Fork, Explore, Commit</span>（arXiv 2602.08199）的参考实现：分支是 OS 原语，FUSE 只是它的文件系统侧。</p>
+        <ul class="c-list">
+          <li>每分支 CoW delta，首次写才复制整个文件；未改文件透传 base 或祖先分支。</li>
+          <li><b>O(1) 创建</b>、原子 commit 到父分支、first-commit-wins 自动作废兄弟分支、零成本 abort。</li>
+          <li><span class="mono">/mnt/work/@feature-a</span> 直接访问任一分支；支持嵌套分支；mmap 文件在提交/中止后触发 SIGBUS。</li>
+          <li>~4,400 行 Rust，无 root，跑在任何 POSIX 文件系统上；MIT / Apache-2.0。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">O(1)</span><span class="c-unit">fork 分支<br>免 root</span></div><div class="c-tags"><span class="tag">@branch</span><span class="tag">first-commit-wins</span></div></div>
+      </article>
+      <article class="card" style="--a:#a78bfa">
+        <div class="c-top"><div><div class="c-name">ContextFS <small>AgentVFS</small></div><div class="c-org">thustorage/ContextFS · 2026-05-05 · C++ · 48★</div></div><span class="tag a">AgentVFS</span></div>
+        <p class="c-desc"><b>可 checkpoint、可分支、内容寻址的 FUSE 文件系统。</b>面向 Agent 的 Context File System：快照近乎零成本，且所有写入可审计。</p>
+        <ul class="c-list">
+          <li>Per-Agent 分支视图：N 个 Agent 共用一棵源码树，按 <b>cgroup v2</b> 路由；三方合并或显式暴露冲突。</li>
+          <li><b>blake3 CAS</b>：对象跨 checkpoint 与分支去重，快照只增指针。</li>
+          <li>可插拔遥测：eBPF / fanotify / ptrace / LD_PRELOAD 产出 NDJSON；Wasm 或 Lua 做过滤与裁决。</li>
+          <li>libfuse3（Linux）/ fuse-t（macOS）/ WinFsp（Windows）；<span class="mono">agentvfs-quickstart</span> 给 Claude Code / Codex 装 Skill。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">3</span><span class="c-unit">操作系统<br>Linux · macOS · Win</span></div><div class="c-tags"><span class="tag">blake3 CAS</span><span class="tag">cgroup v2</span></div></div>
+      </article>
+      <article class="card" style="--a:#fbbf24">
+        <div class="c-top"><div><div class="c-name">Factory VFS</div><div class="c-org">Factory-AI/vfs · 2026-05-09 · Rust · 23★ · Beta</div></div><span class="tag warn">Beta</span></div>
+        <p class="c-desc"><b>The filesystem for agents.</b> SQLite-backed VFS + CoW 沙箱，FUSE 或 NFS 挂载；活会话封成一个可验证文件，在另一台机器恢复未提交的工作。</p>
+        <ul class="c-list">
+          <li><span class="mono">vfs pack</span> 导出 delta artifact：保留 staged / unstaged 拆分、untracked、scratch、局部 commit。</li>
+          <li><span class="mono">vfs adopt</span> 在相同 base commit 上校验 pin 后恢复；base 不对直接拒绝，不碰现有文件。</li>
+          <li>Checkpoint 到 S3 兼容存储：chunk 去重 + 每 checkpoint 不可变 metadata + 每 session 一个 manifest 作为唯一提交点。</li>
+          <li>定位：跨机器“teleport”一个正在工作的 Agent，而不是共享分布式文件系统。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">1</span><span class="c-unit">个文件带走会话<br>S3 checkpoint</span></div><div class="c-tags"><span class="tag">pack / adopt</span><span class="tag">SQLite</span></div></div>
+      </article>
+    </div>
+    <div class="note"><b>怎么选：</b>要 Git 式分支与合并 → BranchFS；要审计、遥测与跨平台 → ContextFS；要跨机器接管活会话 → Factory VFS。三者都把 CoW 放在用户态，代价是 FUSE 元数据开销与依赖 <span class="mono">/dev/fuse</span>。</div>
+  </div>
+</section>
+
+<!-- ============ 10 REMOTE WORKSPACES ============ -->
+<section class="slide a-blue" id="s10" data-sec="A · AGENT 文件系统" data-title="远端权威与持久工作区">
+  <header class="s-head">
+    <div class="kicker">Remote &amp; durable workspaces <span class="sep">/ 远端权威</span></div>
+    <h2 class="h2">本地是副本，历史在服务端：<em>四个把“工作区”做成基础设施的项目</em></h2>
+  </header>
+  <div class="s-body">
+    <div class="grid g2 rows2" style="flex:1;min-height:0">
+      <article class="card" style="--a:#22d3ee">
+        <div class="c-top"><div><div class="c-name">Drive9</div><div class="c-org">mem9-ai/drive9 · 2026-03-25 · Go · Apache-2.0 · 132★</div></div><span class="tag a">服务端 workspace</span></div>
+        <p class="c-desc"><b>“Sandboxes are disposable. Workspaces should not be.”</b> 服务端 workspace kernel：工作区可从任意 sandbox 挂载、fork、checkpoint、回滚、提交。</p>
+        <ul class="c-list">
+          <li>multi-mount FUSE；LayerFS 风格的 isolated branching；scoped handoff token；remote exec。</li>
+          <li>本地盘跑进程、Git 存最终结果，Drive9 存中间工作状态：日志、产物、未提交修改都能跟着换 sandbox。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">fork</span><span class="c-unit">并行尝试 / 回滚<br>服务端冲突检测</span></div><div class="c-tags"><span class="tag">FUSE</span><span class="tag">Go</span></div></div>
+      </article>
+      <article class="card" style="--a:#e879f9">
+        <div class="c-top"><div><div class="c-name">Airstore</div><div class="c-org">beam-cloud/airstore · 2026-01-27 · Go · AGPL-3.0 · 190★</div></div><span class="tag a">SaaS → 文件</span></div>
+        <p class="c-desc"><b>The filesystem for AI agents.</b> 把 Gmail、GitHub、Linear、Notion、Slack、Google Drive 等接进一个虚拟文件系统：结果以文件出现。</p>
+        <ul class="c-list">
+          <li><b>Source views：</b>用自然语言或结构化过滤把数据物化成目录（“上周的发票”），天然限定 Agent 可见范围。</li>
+          <li>MCP server 作为可执行二进制暴露；团队 workspace 共享集成；提供本地运行模式。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">SaaS</span><span class="c-unit">挂载成目录<br>按视图收窄权限</span></div><div class="c-tags"><span class="tag">Source view</span><span class="tag">MCP</span></div></div>
+      </article>
+      <article class="card" style="--a:#fbbf24">
+        <div class="c-top"><div><div class="c-name">ArtifactFS</div><div class="c-org">cloudflare/artifact-fs · 2026-03-29 · Go · Apache-2.0 · 1,262★</div></div><span class="tag a">Git → 即时挂载</span></div>
+        <p class="c-desc"><b>几乎立刻挂出完整 git 树，文件内容按需 hydrate。</b> FUSE 驱动层：OS 先看到整棵树，后台优先拉 manifest、依赖清单与源码，再拉大 blob。</p>
+        <ul class="c-list">
+          <li>Cloudflare Artifacts 的一部分：一个“说 git 的版本化文件系统”，服务于 Agent 工具链、sandbox、CI/CD。</li>
+          <li>对任意 git 仓库可用；是短命环境里“等全量 clone 太贵”的解。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">0 wait</span><span class="c-unit">树先可见<br>blob 后台 hydrate</span></div><div class="c-tags"><span class="tag">FUSE</span><span class="tag">Git</span></div></div>
+      </article>
+      <article class="card" style="--a:#fb7185">
+        <div class="c-top"><div><div class="c-name">@cloudflare/computer</div><div class="c-org">cloudflare/computer · 2026-06-05 · TypeScript · 10,042★</div></div><span class="tag a">2026-08-03 发布</span></div>
+        <p class="c-desc"><b>“Give your agent a computer.”</b> Durable Object 持有权威 SQLite VFS；<span class="mono">workspace.fs</span> 像 <span class="mono">node:fs/promises</span>，所有操作被 gate、审计、可观察。</p>
+        <ul class="c-list">
+          <li>三个执行后端：Dynamic Worker shell（just-bash）、隔离 JS Worker、Linux 容器（<span class="mono">computerd</span>）。</li>
+          <li>容器里 <span class="mono">computerd</span> 用 FUSE 挂 <span class="mono">/workspace</span>，本地 VFS 在命令前后经 capnweb RPC 与 DO 同步；无 <span class="mono">/dev/fuse</span> 时回退 userspace shim。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">DO</span><span class="c-unit">SQLite 权威副本<br>+ 容器 FUSE 镜像</span></div><div class="c-tags"><span class="tag">FUSE</span><span class="tag">Durable Object</span></div></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 11 DB & KERNEL ============ -->
+<section class="slide a-amber" id="s11" data-sec="A · AGENT 文件系统" data-title="数据库后端与内核层">
+  <header class="s-head">
+    <div class="kicker">Database-backed &amp; in-kernel <span class="sep">/ 另两条路</span></div>
+    <h2 class="h2">三条路线：<em>一个 .db、一个 Postgres、一个内核模块</em></h2>
+  </header>
+  <div class="s-body">
+    <div class="grid g2 rows2" style="flex:1;min-height:0">
+      <article class="card dense" style="--a:#fbbf24">
+        <div class="c-top"><div><div class="c-name">AgentFS <small>Turso</small></div><div class="c-org">tursodatabase/agentfs · 2025-10-24 · Rust · 3,563★</div></div><span class="tag a">单文件</span></div>
+        <p class="c-desc"><b>一个 SQLite 文件装下 FS + KV + tool-call 审计。</b> 每个文件、每段状态、每次工具调用都可 SQL 查询、快照、带走。</p>
+        <ul class="c-list">
+          <li><span class="mono">agentfs mount</span>：Linux FUSE / macOS NFS 挂成 POSIX；<span class="mono">agentfs run</span>：宿主 FS 只读 base + SQLite delta 的 CoW overlay，删除用 whiteout。</li>
+          <li>Linux user namespace / macOS sandbox-exec；SDK（TS / Py / Rust）；可选同步 Turso Cloud（S3 后端）。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">1</span><span class="c-unit">个 .db 文件<br>FS · KV · audit</span></div><div class="c-tags"><span class="tag">FUSE / NFS</span><span class="tag">SQLite</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#60a5fa">
+        <div class="c-top"><div><div class="c-name">TigerFS</div><div class="c-org">timescale/tigerfs · 2026-02 · PostgreSQL · MIT</div></div><span class="tag a">ACID 文件</span></div>
+        <p class="c-desc"><b>把 PostgreSQL 变成版本化、事务性的文件系统。</b> file-first 把文件存成 PG 行；data-first 把库表挂成目录，用路径查询。</p>
+        <ul class="c-list">
+          <li>每次写是 ACID 事务；<span class="mono">.log/</span> · <span class="mono">.savepoint/</span> · <span class="mono">.undo/</span> 一键回滚单个 op、整段 session 或 savepoint；可按 user 过滤，undo 本身也可 undo。</li>
+          <li>多个 Agent / 人共享同一状态，无需 pull / push / merge；data-first 的 pipeline 查询下推成一条 SQL。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">PG</span><span class="c-unit">每文件 = 行<br>并发 + 历史</span></div><div class="c-tags"><span class="tag">.undo/</span><span class="tag">NFS / FUSE</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#fb7185">
+        <div class="c-top"><div><div class="c-name">YoloFS</div><div class="c-org">YoloFS/YoloFS · 2026-02-12 · Rust 内核模块 · 34★ · SOSP'26</div></div><span class="tag a">不是 FUSE</span></div>
+        <p class="c-desc"><b>别让 Agent YOLO 你的文件。</b> 叠在 ext4/xfs/btrfs 上的 Linux 栈式内核文件系统：staging 变更、逐命令快照、渐进路径权限。</p>
+        <ul class="c-list">
+          <li><b>Staging：</b>修改先进入独立 staging 区，<span class="mono">yolo review</span> 后 commit / abort，不拷贝未改数据；<b>Travel：</b>每条命令后自动快照，可回到任意历史状态自纠。</li>
+          <li><b>Progressive permission：</b>路径级 allow / deny / ask，运行中逐步细化。证据：290 起公开误用 40% 不可恢复；11 个隐藏破坏任务 8 个自纠；提示 0.9 → 0.4 次/任务。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">8/11</span><span class="c-unit">隐藏破坏被 Agent<br>自己撤销</span></div><div class="c-tags"><span class="tag">内核栈式 FS</span><span class="tag">SOSP'26</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#a3e635">
+        <div class="c-top"><div><div class="c-name">PruneFS</div><div class="c-org">arXiv 2612.26545 · 2026-12-16 · 研究原型</div></div><span class="tag">论文</span></div>
+        <p class="c-desc"><b>Regeneration-aware 的 coding-agent 工作区 checkpoint：</b>不是所有文件都值得快照 —— build cache 与依赖目录可以重新生成。</p>
+        <ul class="c-list">
+          <li>扩展 OverlayFS：checkpointed stack + 一个<b>无版本 Sidecar</b> 同处一个 namespace；被选中的文件留在 checkpoint 之外，始终可写。</li>
+          <li>内核 hook 追踪写入来源，识别注册过的 toolchain 产物。对照 DeltaFS（DeltaBox）：扩展 overlayfs，可在已挂载 FS 上插入与切换层，每个 checkpoint 一层。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">selective</span><span class="c-unit">checkpoint<br>跳过可再生成产物</span></div><div class="c-tags"><span class="tag">OverlayFS</span><span class="tag">2026-12</span></div></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 12 LONG TAIL ============ -->
+<section class="slide a-violet" id="s12" data-sec="A · AGENT 文件系统" data-title="长尾与周边">
+  <header class="s-head">
+    <div class="kicker">Long tail <span class="sep">/ 长尾与周边</span></div>
+    <h2 class="h2">更小、更专、更激进：<em>Agent 文件系统的 12 个长尾项目</em></h2>
+  </header>
+  <div class="s-body">
+    <div class="grid g4 rows2" style="flex:1;min-height:0;grid-template-rows:repeat(3,minmax(0,1fr))">
+      <article class="card mini" style="--a:#22d3ee"><div class="c-top"><div class="c-name">ragfs</div><span class="tag a">18★</span></div><div class="c-org">gianlucamazza · 2026-01-11</div><p class="c-desc">Agentic FUSE FS：<span class="mono">.ops/</span> JSON 操作、<span class="mono">.safety/</span> 回收站与 undo、LanceDB 语义检索（gte-small 384-d，vector + FTS 混合）。</p></article>
+      <article class="card mini" style="--a:#a78bfa"><div class="c-top"><div class="c-name">ToolFS</div><span class="tag a">36★</span></div><div class="c-org">IceWhaleTech · 2026-01-18</div><p class="c-desc">把 memory、RAG、WASM skills、MCP 工具链统一到 POSIX <span class="mono">/toolfs</span>：统一命名空间、统一 Skill API、快照与 JSON 审计。</p></article>
+      <article class="card mini" style="--a:#fbbf24"><div class="c-top"><div class="c-name">mcpfs</div><span class="tag a">21★</span></div><div class="c-org">airshelf · 2026-03-04</div><p class="c-desc">"Mount MCP servers as a filesystem. Plan 9 for the agent era." 把 MCP 工具面直接变成可 <span class="mono">ls</span> / <span class="mono">cat</span> 的路径。</p></article>
+      <article class="card mini" style="--a:#fb7185"><div class="c-top"><div class="c-name">gitoxide-fs <small>gofs</small></div><span class="tag a">3★</span></div><div class="c-org">ericflo · 2026-03-24</div><p class="c-desc">FUSE backed by git：每次写文件 = 一次 commit；分支给并行 Agent，<span class="mono">rollback</span> / <span class="mono">checkpoint</span> 都不需要 Agent 会 git。</p></article>
+      <article class="card mini" style="--a:#a3e635"><div class="c-top"><div class="c-name">sandfs</div><span class="tag a">10★</span></div><div class="c-org">lydakis · 2025-11-16</div><p class="c-desc">CoW 沙箱文件系统：懒挂载任意数据源、瞬时 fork、精确看到改了什么。layerfs 的轻量单机前身之一。</p></article>
+      <article class="card mini" style="--a:#60a5fa"><div class="c-top"><div class="c-name">AgentFense</div><span class="tag a">8★</span></div><div class="c-org">AjaxZhan · 2026-01-29</div><p class="c-desc">最小权限文件系统沙箱 + Agent 上下文 guardrails：把“能读什么、能写什么、什么进上下文”一起管。</p></article>
+      <article class="card mini" style="--a:#e879f9"><div class="c-top"><div class="c-name">janusfs</div><span class="tag a">1★</span></div><div class="c-org">sarathsp06 · 2026-07-17</div><p class="c-desc">对 Agent 掩盖密钥：读取显示 <span class="mono">****</span>、字节长度保持、在 FS 边界强制执行（Linux 内核侧）。</p></article>
+      <article class="card mini" style="--a:#fb7185"><div class="c-top"><div class="c-name">redacted-fuse</div><span class="tag a">1★</span></div><div class="c-org">JustArri · 2026-12-08</div><p class="c-desc">只读 FUSE：给 Agent 的源码树按规则隐藏、改名或脱敏文件，让你敢把仓库交给它看。</p></article>
+      <article class="card mini" style="--a:#fbbf24"><div class="c-top"><div class="c-name">llmoobfs</div><span class="tag a">3★</span></div><div class="c-org">studiomoob · 2026-10-10</div><p class="c-desc">实验性 Linux 内核模块（非 FUSE）：叠在 ext4/btrfs/XFS 上，提供带类型的 xattr 属性 —— 探索“内核原生 agent FS”。</p></article>
+      <article class="card mini" style="--a:#22d3ee"><div class="c-top"><div class="c-name">agent-fuse</div><span class="tag a">97★</span></div><div class="c-org">Jakob-em · 2026-01-11</div><p class="c-desc">把邮件数据库映射成文件夹与消息，让 Anthropic Agent SDK 用 Unix 命令整理邮件；博文《FUSE is all you need》。</p></article>
+      <article class="card mini" style="--a:#a78bfa"><div class="c-top"><div class="c-name">afs <small>AgentFS</small></div><span class="tag a">2026-06</span></div><div class="c-org">neutree-ai · Go · gRPC + FUSE</div><p class="c-desc">共享文件系统：中心 Controller（SQLite 元数据、鉴权、会话、权限回收），每台 Agent 主机一个 FUSE server。</p></article>
+      <article class="card mini" style="--a:#94a3b8"><div class="c-top"><div class="c-name">cortexfs</div><span class="tag warn">已 reset</span></div><div class="c-org">LIghtJUNction · 2026-06-04</div><p class="c-desc">曾提出 <span class="mono">/ctx</span> FUSE ABI + 策略进程边界，让 Codex / Claude Code 直接跑；仓库 2026 进入 product reset，当前为存档。</p></article>
+    </div>
+    <div class="note">这一层项目规模小、迭代快，但覆盖了 Agent FS 的细分需求：语义检索、密钥脱敏、审计、最小权限、工具协议与内核原生探索。Stars 与创建日期取自 GitHub（2026-12-27）。</div>
+  </div>
+</section>
+
+<!-- ============ 13 FS COMPARISON TABLE ============ -->
+<section class="slide a-cyan" id="s13" data-sec="A · AGENT 文件系统" data-title="Agent 文件系统横向对比">
+  <header class="s-head">
+    <div class="kicker">Comparison <span class="sep">/ 横向对比</span></div>
+    <h2 class="h2">九张工作区设计放在一起：<em>接口、历史、隔离与权威副本</em></h2>
+  </header>
+  <div class="s-body">
+    <div class="tblwrap" style="flex:1;min-height:0;display:flex">
+      <table class="tbl xs" style="width:100%;align-self:stretch;--a:#22d3ee">
+        <thead><tr><th style="width:15%">项目 · 创建 · stars</th><th style="width:20%">形态 / 接口</th><th style="width:23%">状态与历史</th><th style="width:20%">隔离 / 权限</th><th style="width:22%">关键差异</th></tr></thead>
+        <tbody>
+          <tr><td class="n">LayerFS<small>2026-08 · 3,483★</small></td><td>Store + Daemon + Sandbox；FUSE / loopback NFSv3；SQLite 或 PG</td><td>Branch / Commit；v2 compact、备份 R2/MinIO；无拷贝挂载</td><td>namespaces / host；Linux · macOS；FUSE 可选 writeback</td><td>把 Git 语义做成 POSIX 工作区；85 calls 跨 CLI/Node/Py/MCP</td></tr>
+          <tr><td class="n">BranchFS<small>2026-02 · Rust</small></td><td>FUSE；<span class="mono">/@branch</span> 虚拟路径；任意 POSIX 底座</td><td>O(1) 分支、原子 commit、first-commit-wins、abort 免费；嵌套分支</td><td>每分支隔离；免 root</td><td>4.4k LoC；fork/explore/commit OS 原语的参考实现</td></tr>
+          <tr><td class="n">ContextFS<small>2026-05 · 48★</small></td><td>FUSE / fuse-t / WinFsp；C++；AgentVFS</td><td>checkpoint/rollback；blake3 CAS；三方合并或显式冲突</td><td>cgroup v2 路由分支；eBPF/fanotify/ptrace 遥测</td><td>跨平台最全；Wasm/Lua 策略；给 Claude Code/Codex 装 Skill</td></tr>
+          <tr><td class="n">Factory VFS<small>2026-05 · 23★</small></td><td>SQLite VFS；FUSE / NFS；Rust</td><td>pack / adopt 会话 teleport；S3 checkpoint（chunk + manifest）</td><td>CoW 沙箱</td><td>把“正在工作的会话”变成可验证、可迁移的 delta artifact</td></tr>
+          <tr><td class="n">Drive9<small>2026-03 · 132★</small></td><td>服务端 workspace；multi-mount FUSE；Go</td><td>fork / checkpoint / rollback；服务端冲突检测</td><td>scoped handoff token；remote exec</td><td>“Sandbox 可丢，workspace 不丢”；中间工作状态层</td></tr>
+          <tr><td class="n">AgentFS<small>2025-10 · 3,563★</small></td><td>单 SQLite 文件；FUSE(Linux) / NFS(macOS) / SDK</td><td>文件拷贝快照；KV；toolcall 审计表</td><td>Linux user ns / macOS sandbox-exec</td><td>最简单：一个可查询、可带走的 .db；CoW overlay <span class="mono">run</span></td></tr>
+          <tr><td class="n">TigerFS<small>2026-02 · Postgres</small></td><td>FUSE / NFS / WinFsp；每文件 = PG 行</td><td>ACID / op；<span class="mono">.log</span> · <span class="mono">.savepoint</span> · <span class="mono">.undo</span>；per-user undo</td><td>DB 角色权限</td><td>多人 / 多 Agent 共享同一状态；查询下推；data-first</td></tr>
+          <tr><td class="n">YoloFS<small>2026-02 · 34★</small></td><td>内核栈式 FS（非 FUSE）；Rust；Linux</td><td>staging + commit；逐命令快照；travel；journal</td><td>渐进式路径权限：allow / deny / ask</td><td>SOSP'26；零拷贝数据路径；面向人机协作 review</td></tr>
+          <tr><td class="n">ArtifactFS<small>2026-03 · 1,262★</small></td><td>FUSE（Go）；把任意 git 仓库挂成工作树</td><td>只读树 + 按需 hydrate；git 历史</td><td>无（交给上层 sandbox）</td><td>秒开大仓库；Cloudflare Artifacts 生态；为短命环境设计</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note">Mirage（工具层）、Airstore（SaaS 挂载）、@cloudflare/computer（DO + 容器 FUSE）、ragfs / ToolFS 等见前页与长尾页。表中数字与特性均来自项目 README / 文档 / 论文，截至 2026-12-27。</div>
+  </div>
+</section>
+
+<!-- ============ 14 SECTION B ============ -->
+<section class="slide section a-rose" id="s14" data-sec="SECTION B · 执行沙箱" data-title="执行沙箱：每个 Agent 一台机器">
+  <div class="sec-grid">
+    <div class="letter">B</div>
+    <div>
+      <div class="kicker" style="color:#fb7185">Section B <span class="sep">/ 赛道二</span></div>
+      <h2>执行沙箱：<br>每个 Agent 一台机器</h2>
+      <p class="desc">Agent 需要的不是容器，而是一台可以随时<b>创建、快照、分叉、暂停、唤醒、丢弃</b>的机器。隔离边界从 namespace 走向 microVM，从“跑得起来”走向“每 turn 一个沙箱”。</p>
+      <div class="flow" style="margin-top:20px;max-width:800px">
+        <div class="fnode"><div class="ft">create</div><div class="fd">OCI 镜像<br>warm pool</div></div><div class="far" style="color:#fb7185">→</div>
+        <div class="fnode hot" style="--a:#fb7185"><div class="ft">exec</div><div class="fd">PTY / stream<br>tool call</div></div><div class="far" style="color:#fb7185">→</div>
+        <div class="fnode"><div class="ft">snapshot / fork</div><div class="fd">内存 + 盘<br>CoW</div></div><div class="far" style="color:#fb7185">→</div>
+        <div class="fnode"><div class="ft">wake</div><div class="fd">freeze / 暂停<br>wake-on-traffic</div></div><div class="far" style="color:#fb7185">→</div>
+        <div class="fnode"><div class="ft">destroy</div><div class="fd">commit 产物<br>丢弃机器</div></div>
+      </div>
+      <div class="sec-stats">
+        <div class="sec-stat"><b>0.79 ms</b><span>zeroboot p50 spawn<br>Firecracker CoW fork</span></div>
+        <div class="sec-stat"><b>65.3 ms</b><span>OpenSandbox Fast Sandbox<br>P50 create</span></div>
+        <div class="sec-stat"><b>800</b><span>并发 live microVM<br>每 Fastlet</span></div>
+        <div class="sec-stat"><b>22k★</b><span>OpenShell<br>策略沙箱热度</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 15 SANDBOX MAIN ============ -->
+<section class="slide a-rose" id="s15" data-sec="B · 执行沙箱" data-title="主流微 VM 阵营">
+  <header class="s-head">
+    <div class="kicker">MicroVM mainstream <span class="sep">/ 主流阵营</span></div>
+    <h2 class="h2">五个把 <em>microVM</em> 做成 Agent 默认执行环境的项目</h2>
+  </header>
+  <div class="s-body">
+    <div class="grid g3" style="flex:1.38;min-height:0">
+      <article class="card dense" style="--a:#22d3ee">
+        <div class="c-top"><div><div class="c-name">OpenSandbox</div><div class="c-org">opensandbox-group · 2025-12-17 · Go · Apache-2.0 · 18,640★</div></div><span class="tag a">平台</span></div>
+        <p class="c-desc"><b>自托管 Agent sandbox runtime。</b> Docker 起步、同一 API 扩到 K8s；Fast Sandbox 用 Firecracker + OverlayBD。</p>
+        <ul class="c-list">
+          <li>Fast Sandbox <b>65.3 ms P50</b> create（串行）/ 70.9 ms（16 并发）；每 Fastlet 800 并发 microVM，PSS ~10.2 MiB。</li>
+          <li>多级隔离 runc / gVisor / Kata / PeerPods；egress 策略、Credential Vault、warm pool。</li>
+          <li>SDK：Python / Java / TS / C# / Go + <span class="mono">osb</span> CLI + MCP。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">65.3</span><span class="c-unit">ms P50 create<br>Fast Sandbox</span></div><div class="c-tags"><span class="tag">Docker→K8s</span><span class="tag">Firecracker</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#fb7185;padding:10px 15px">
+        <div class="c-top"><div><div class="c-name">CubeSandbox</div><div class="c-org">TencentCloud/CubeSandbox · 2026-04-10 · RustVMM + KVM · 13,737★</div></div><span class="tag a">E2B 兼容</span></div>
+        <p class="c-desc"><b>即时、并发、安全、轻量的 Agent sandbox 服务。</b> 单机可扩到多机集群；每个 sandbox 独立 Guest kernel。</p>
+        <ul class="c-list">
+          <li>RustVMM + KVM；v0.9 <b>Cubestor</b> 存储引擎：本地盘速度 + 跨节点 pause/resume + 快照 + 动态扩容。</li>
+          <li>JuiceFS COW 后端、K8s 部署与灰度升级、Volume 框架与可观测。</li>
+          <li>控制面 CubeOps 与运维分离；调度插件支持 CEL / gRPC。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">KVM</span><span class="c-unit">每 sandbox 独立内核<br>跨节点快照</span></div><div class="c-tags"><span class="tag">RustVMM</span><span class="tag">Cubestor</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#fbbf24">
+        <div class="c-top"><div><div class="c-name">BoxLite</div><div class="c-org">boxlite-ai/boxlite · 2025-12-07 · TS/Rust · Apache-2.0 · 2,798★</div></div><span class="tag a">库级</span></div>
+        <p class="c-desc"><b>The micro-VM for AI agents.</b> 可嵌入、无需 daemon / root 的硬件隔离 microVM；跑任意 OCI 镜像并跨轮次持久化。</p>
+        <ul class="c-list">
+          <li>每 Box 独立内核（KVM / Hypervisor.framework）；per-box QCOW2 盘 + CoW；可 clone、导出 / 导入 <span class="mono">.boxlite</span>。</li>
+          <li>async exec、PTY、timeout、env；egress allowlist <span class="mono">allow_net</span>；secret 在宿主 proxy 注入。</li>
+          <li>Python / Node / Go / Rust / C SDK、CLI、可选 REST server。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">0</span><span class="c-unit">daemon / root<br>embed 进应用</span></div><div class="c-tags"><span class="tag">OCI</span><span class="tag">QCOW2 CoW</span></div></div>
+      </article>
+    </div>
+    <div class="grid g2" style="flex:1;min-height:0">
+      <article class="card dense" style="--a:#a78bfa">
+        <div class="c-top"><div><div class="c-name">microsandbox</div><div class="c-org">superradcompany/microsandbox · 2024-10 起 · Rust · Apache-2.0 · 9,607★</div></div><span class="tag a">local-first</span></div>
+        <p class="c-desc"><b>“Every agent deserves its own machine.”</b> Local-first microVM runtime：不可信 workload 跑在本地或自有云，每个都是独立 microVM。</p>
+        <ul class="c-list">
+          <li>libkrun 驱动，macOS / Linux / Windows；M1 上平均 guest boot &lt;100 ms；运行中的 sandbox 可 <b>fork、snapshot/restore</b>。</li>
+          <li><span class="mono">msb</span> CLI；TS / Rust / Python / Go / Ruby SDK；MCP server；Agent Skills 让 Agent 自己创建 sandbox。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">&lt;100</span><span class="c-unit">ms boot（M1）<br>fork · snapshot</span></div><div class="c-tags"><span class="tag">libkrun</span><span class="tag">MCP</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#a3e635">
+        <div class="c-top"><div><div class="c-name">smolvm</div><div class="c-org">smol-machines/smolvm · 2025-12-18 · Rust · Apache-2.0 · 7,500★</div></div><span class="tag a">branchable</span></div>
+        <p class="c-desc"><b>Branchable microVMs for AI agents。</b> 可嵌入、可移植、可分支的轻量虚拟机。</p>
+        <ul class="c-list">
+          <li>libkrun + libkrunfw；KVM / Hypervisor.framework / WHP；OCI 镜像直接 boot，<b>不需要 Docker daemon</b>。</li>
+          <li>默认断网、egress 限定命名主机；文件夹、端口、secret、SSH agent 必须显式传入。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">OCI</span><span class="c-unit">直接 boot<br>默认断网</span></div><div class="c-tags"><span class="tag">libkrunfw</span><span class="tag">embed</span></div></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 16 SPEED ============ -->
+<section class="slide a-amber" id="s16" data-sec="B · 执行沙箱" data-title="速度极限：亚毫秒与单机数千">
+  <header class="s-head">
+    <div class="kicker">Speed &amp; density <span class="sep">/ 速度与密度</span></div>
+    <h2 class="h2">把创建压到 <em>亚毫秒</em>，把单机密度推到 <em>数千</em>：沙箱开始像进程一样调度</h2>
+  </header>
+  <div class="s-body">
+    <div class="grid g3" style="flex:1;min-height:0">
+      <article class="card" style="--a:#22d3ee">
+        <div class="c-top"><div><div class="c-name">zeroboot</div><div class="c-org">zerobootdev/zeroboot · 2026-03-15 · Rust · Apache-2.0 · 2,501★</div></div><span class="tag a">0.79 ms</span></div>
+        <p class="c-desc"><b>亚毫秒 VM 沙箱：</b>Firecracker 快照内存用 <span class="mono">mmap(MAP_PRIVATE)</span> 做 CoW 共享，再恢复 CPU 状态，就得到一个全新的 KVM VM。</p>
+        <ul class="c-list">
+          <li>spawn <b>p50 0.79 ms / p99 1.74 ms</b>；每个 sandbox 约 265 KB 内存；1000 并发 fork 815 ms。</li>
+          <li>fork+exec Python ~8 ms；对比 E2B ~150 ms、microsandbox ~200 ms、Daytona ~27 ms（项目自测）。</li>
+          <li>流程：一次模板快照 → <span class="mono">mmap(Map_PRIVATE)</span> → KVM VM + 恢复 CPU 状态；每个 fork 是独立 KVM VM，内存由硬件隔离。</li>
+          <li>提供 HTTP API（<span class="mono">/v1/exec</span>）与 Python / TypeScript SDK。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">0.79</span><span class="c-unit">ms p50 spawn<br>265 KB / sandbox</span></div><div class="c-tags"><span class="tag">CoW fork</span><span class="tag">Firecracker</span></div></div>
+      </article>
+      <article class="card" style="--a:#fb7185">
+        <div class="c-top"><div><div class="c-name">Sandstorm</div><div class="c-org">deeplethe/sandstorm · 2026-05-11 · Rust · Apache-2.0 · 5,975★</div></div><span class="tag a">单机数千</span></div>
+        <p class="c-desc"><b>One machine, thousands of sandboxes.</b> Agent 大部分时间在等模型：Sandstorm 把空闲 sandbox 暂停、快照到盘，请求来了再快速恢复。</p>
+        <ul class="c-list">
+          <li>四级生命周期：<b>hot → frozen</b>（冷页进 zswap，~0.1 s 回 hot）<b>→ snapshot</b>（~0.2 s）<b>→ detached</b>（只剩卷）。</li>
+          <li>wake from frozen 100 ms（gVisor）/ 165 ms（Firecracker KVM）；从盘恢复 130–720 ms（16–256 MiB 应用，gVisor）。</li>
+          <li>后端 gVisor 与 Firecracker，各自有专门优化；单二进制 <span class="mono">sandstormd</span> 兼任 master、node 与 web console。</li>
+          <li>master 用 SQLite 存期望状态；节点按地址与配对码加入（支持 NAT 后主动拨出）；网关 wake-on-traffic；内存低时节点拒绝新任务以保住 SSH。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">4</span><span class="c-unit">级生命周期<br>wake 100–165 ms</span></div><div class="c-tags"><span class="tag">gVisor</span><span class="tag">Firecracker</span></div></div>
+      </article>
+      <article class="card" style="--a:#a78bfa">
+        <div class="c-top"><div><div class="c-name">pullrun</div><div class="c-org">pullrun/pullrun · 2026-06-11 · Rust · Apache-2.0 · 139★</div></div><span class="tag a">四层隔离</span></div>
+        <p class="c-desc"><b>任意 OCI 镜像 → Firecracker microVM、Linux container 或 Apple Silicon VM。</b> 自托管的 Agent sandbox runtime，MCP 原生、可离线。</p>
+        <ul class="c-list">
+          <li>Firecracker 冷启 ~500 ms、warm pool ~200 ms、memory snapshot restore <b>~150 ms</b>（单次）；9 并发 fork 142–483 ms。</li>
+          <li>四种隔离层：per-task microVM、共享 guest 内核的 group sandbox、容器、Apple VM；同一内容寻址 store。</li>
+          <li>内容寻址 DAG store + P2P 镜像同步；reflink 克隆共享镜像块；MCP 原生 15 工具（run / exec / logs / build…）。</li>
+          <li>安全：ed25519 镜像签名、SBOM / CVSS 门禁、seccomp、只读 rootfs、<span class="mono">no_new_privileges</span>。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">150</span><span class="c-unit">ms restore<br>冷启 ~500 ms</span></div><div class="c-tags"><span class="tag">MCP</span><span class="tag">P2P 镜像</span></div></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 16B FLEET ============ -->
+<section class="slide a-amber" id="s16b" data-sec="B · 执行沙箱" data-title="沙箱舰队：八个基础设施项目">
+  <header class="s-head">
+    <div class="kicker">Fleet <span class="sep">/ 沙箱舰队</span></div>
+    <h2 class="h2">另外八个把 microVM 做成基础设施的项目：<em>调度、密度、桌面、策略</em></h2>
+  </header>
+  <div class="s-body">
+    <div class="grid g4" style="flex:1;min-height:0;grid-template-rows:1fr 1fr">
+      <article class="card dense" style="--a:#60a5fa">
+        <div class="c-top"><div><div class="c-name">Tarit</div><div class="c-org">instavm · 2026-07-06 · Rust</div></div><span class="tag a">96★</span></div>
+        <p class="c-desc"><b>为 Agent 与 RL 做的 KVM microVM：</b>大量短命 sandbox，跑命令，checkpoint / restore / fork。</p>
+        <ul class="c-list">
+          <li>每个 sandbox 是独立 KVM guest；VMM 每线程独立 seccomp；VM jail 提供 uid / PID ns / net ns / cgroup。</li>
+          <li>Unix socket 上的 <span class="mono">tarit-proto</span> 让别的控制面也能驱动 VMM。</li>
+        </ul>
+        <div class="c-foot"><div class="c-tags"><span class="tag">KVM</span><span class="tag">checkpoint / fork</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#fbbf24">
+        <div class="c-top"><div><div class="c-name">KumaBox</div><div class="c-org">kgpp34 · 2026-05-25 · Go · MIT</div></div><span class="tag a">78★</span></div>
+        <p class="c-desc"><b>Cloud Hypervisor 之上的 Linux microVM runtime，</b>面向 Agent、自动化与不可信 workload；单主机上管镜像、生命周期与快照。</p>
+        <ul class="c-list">
+          <li>CLI + HTTP API：镜像、sandbox 生命周期、guest 操作、网络、存储与 snapshot；MIT 许可。</li>
+        </ul>
+        <div class="c-foot"><div class="c-tags"><span class="tag">Cloud Hypervisor</span><span class="tag">HTTP API</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#a3e635">
+        <div class="c-top"><div><div class="c-name">kuasar-sandbox</div><div class="c-org">kuasar-sandbox · 2026-08-07 · Apache-2.0</div></div><span class="tag a">8★</span></div>
+        <p class="c-desc"><b>高密度 microVM 沙箱平台：</b>面向 Agent、serverless、代码执行与 RL，每个 sandbox 一个独立 Guest kernel。</p>
+        <ul class="c-list">
+          <li>可复用模板、有状态 pause/resume、on-demand 镜像与快照加载、节点资源治理；可单机或扩展为集群。</li>
+        </ul>
+        <div class="c-foot"><div class="c-tags"><span class="tag">高密度</span><span class="tag">on-demand 快照</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#a78bfa">
+        <div class="c-top"><div><div class="c-name">Corevelos</div><div class="c-org">Corevelos · 2026-12-08 · TS · Apache-2.0</div></div><span class="tag a">55★</span></div>
+        <p class="c-desc"><b>KVM MicroVM + eBPF 的 E2B / Firecracker 风格自托管 PaaS：</b>Agent、代码执行、eval 与 MCP，配套 Corevelos Runtime。</p>
+        <ul class="c-list">
+          <li>自报：自托管 create 62–84 ms、time-to-first-command 241 ms、warm exec 32–46 ms（Python）。</li>
+        </ul>
+        <div class="c-foot"><div class="c-tags"><span class="tag">KVM + eBPF</span><span class="tag">PaaS</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#fb7185">
+        <div class="c-top"><div><div class="c-name">agents-sandbox</div><div class="c-org">inoio · 2026-08-21 · Go · GPL-3.0</div></div><span class="tag a">101★</span></div>
+        <p class="c-desc"><b>把 Claude Code / opencode / pi 放进 microVM：</b>每个项目、每个 Agent 一个 microsandbox 虚拟机。</p>
+        <ul class="c-list">
+          <li>宿主侧 secret 注入、egress 规则与 profile；Linux KVM 与 Apple Silicon；自带 runtime，不依赖系统级 microsandbox 安装。</li>
+        </ul>
+        <div class="c-foot"><div class="c-tags"><span class="tag">coding agent</span><span class="tag">egress profile</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#22d3ee">
+        <div class="c-top"><div><div class="c-name">Gondolin</div><div class="c-org">earendil-works · 2026-02-03 · Apache-2.0</div></div><span class="tag a">2,618★</span></div>
+        <p class="c-desc"><b>本地 Linux microVM（libkrun / QEMU）+ TypeScript 控制面：</b>把网络与文件系统访问交给宿主侧策略。</p>
+        <ul class="c-list">
+          <li><span class="mono">createHttpHooks</span>：host 白名单、secret 只在发往指定 host 时注入；<span class="mono">vm.exec</span> 在 VM 内跑 shell；策略层可用 JS 定制。</li>
+        </ul>
+        <div class="c-foot"><div class="c-tags"><span class="tag">HTTP hooks</span><span class="tag">libkrun</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#e879f9">
+        <div class="c-top"><div><div class="c-name">ArcBox</div><div class="c-org">arcboxlabs · 2026-01-04 · Rust · Apache-2.0 / MIT</div></div><span class="tag a">2,586★</span></div>
+        <p class="c-desc"><b>macOS 上从零写的容器与 VM runtime</b>（Docker Desktop / OrbStack 的开源替代），自带 VMM、VirtIO、文件共享与网络数据面。</p>
+        <ul class="c-list">
+          <li>一个 daemon：容器、Agent sandbox（<span class="mono">abctl claude</span> / <span class="mono">sandbox</span>）、Linux / macOS 机器。</li>
+        </ul>
+        <div class="c-foot"><div class="c-tags"><span class="tag">macOS</span><span class="tag">Rust · 从零</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#a3e635">
+        <div class="c-top"><div><div class="c-name">Cloudroom</div><div class="c-org">davidondrej · 2026-09-17</div></div><span class="tag a">3,029★</span></div>
+        <p class="c-desc"><b>Cloud agents for any harness：</b>Claude Code、Codex、Pi、OpenCode 跑在隔离 sandbox 中，live session 可被接管。</p>
+        <ul class="c-list">
+          <li>定位：给已有的 coding agent 一个云端工作空间，sandbox 与 live session 绑定，随时接入或接管。</li>
+        </ul>
+        <div class="c-foot"><div class="c-tags"><span class="tag">cloud agent</span><span class="tag">any harness</span></div></div>
+      </article>
+    </div>
+    <div class="note">同层还有：E2B Runtime（Apache-2.0，Firecracker 控制面）、OpenKruise Agents、Volcano AgentCube、Agent Substrate 等编排层。Stars 为 2026-12-27 GitHub 值；数字均为 README / 发布页自报。</div>
+  </div>
+</section>
+
+<!-- ============ 17 POLICY SANDBOXES ============ -->
+<section class="slide a-blue" id="s17" data-sec="B · 执行沙箱" data-title="策略沙箱：在内核里说不">
+  <header class="s-head">
+    <div class="kicker">Policy &amp; kernel sandboxes <span class="sep">/ 策略与内核</span></div>
+    <h2 class="h2">在内核里说“不”：<em>OpenShell</em> 与最小权限 Agent 运行时</h2>
+  </header>
+  <div class="s-body">
+    <div class="feature" style="flex:1.22">
+      <div class="feat-left">
+        <div class="panel glow" style="display:flex;flex-direction:column;gap:9px;--a:#60a5fa">
+          <div class="title-row">
+            <div class="monogram" style="--a:#60a5fa">OS</div>
+            <div><div class="t">OpenShell</div><div class="st">NVIDIA · ai-openshell/openshell · 2026-02-24</div></div>
+          </div>
+          <p class="c-desc"><b>The safe, private runtime for autonomous AI agents.</b> 权限放进三层策略边界，在内核里执行，而不是在 prompt 里请求。</p>
+          <div>
+            <div class="kv"><span class="k">Stars</span><span class="v">~22,380（2026-12）</span></div>
+            <div class="kv"><span class="k">内核依赖</span><span class="v">Landlock ABI 3+ · seccomp · netns</span></div>
+            <div class="kv"><span class="k">计算驱动</span><span class="v">Docker · Podman · Kubernetes</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="feat-right">
+        <div class="flow">
+          <div class="fnode"><div class="ft">Gateway</div><div class="fd">sandbox 生命周期 · 策略版本<br>凭据 · 推理路由</div></div><div class="far" style="color:#60a5fa">→</div>
+          <div class="fnode"><div class="ft">Supervisor</div><div class="fd">在 workload 之外<br>检查每个出站请求</div></div><div class="far" style="color:#60a5fa">→</div>
+          <div class="fnode hot" style="--a:#60a5fa"><div class="ft">Sandbox</div><div class="fd">Landlock · seccomp · 非特权用户<br>唯一网络路径 → Supervisor</div></div>
+        </div>
+        <ul class="bullets tight" style="flex:1;justify-content:space-between">
+          <li><b>策略在内核里执行。</b>Landlock LSM 限定可读写路径（未列出的路径不可访问）；seccomp 过滤 syscall；Agent 以非特权用户启动；workload socket 绑定到 loopback / netns。</li>
+          <li><b>网络必须过 Supervisor。</b>按 destination、port、binary 与 L7 规则检查；真实凭据只注入到绑定 profile 的批准端点；<span class="mono">inference.local</span> 可被拦截并转发到配置的推理后端，Agent 看不到 provider key。</li>
+          <li><b>先证明，再上线。</b>policy prover 用形式化逻辑验证变更后的权限边界；network policy 支持热更新，filesystem 与 process 在启动时锁定；Agent 可提议放宽策略，但默认必须人工批准。</li>
+          <li><b>落到现有基础设施。</b>Gateway 管 fleet 与 workspace，compute drivers 接 Docker / Podman / K8s；每个 allow / deny 都可审计。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="grid g3" style="flex:1;min-height:0">
+      <article class="card dense" style="--a:#fb7185">
+        <div class="c-top"><div><div class="c-name">nono</div><div class="c-org">nolabs-ai/nono · 2026-01-31 · Rust · 5,627★</div></div><span class="tag a">单二进制</span></div>
+        <p class="c-desc"><b>完整 Agent runtime 安全工具，零 setup。</b> 无需 root、单二进制；macOS / Linux / Windows WSL2。</p>
+        <ul class="c-list">
+          <li>每工具一个临时 sandbox；凭据代理 + phantom token；域名与 HTTP method/path 规则；Sigstore 验证来源；加密审计与原子回滚。</li>
+        </ul>
+      </article>
+      <article class="card dense" style="--a:#fbbf24">
+        <div class="c-top"><div><div class="c-name">Anthropic srt</div><div class="c-org">anthropics/sandbox-runtime · 2025-10-20 · TS · 8,625★</div></div><span class="tag a">OS 级</span></div>
+        <p class="c-desc"><b>sandbox-runtime：</b>给 Claude Code 等 harness 的 OS 级沙箱封装。</p>
+        <ul class="c-list">
+          <li>Linux 用 bubblewrap、macOS 用 sandbox-exec；网络出站经代理；npm CLI 包一层进程，不需要容器或 microVM。</li>
+        </ul>
+      </article>
+      <article class="card dense" style="--a:#a3e635">
+        <div class="c-top"><div><div class="c-name">K8s Agent Sandbox</div><div class="c-org">kubernetes-sigs/agent-sandbox · 2025-08-12 · Go · 5,014★</div></div><span class="tag a">K8s 原生</span></div>
+        <p class="c-desc"><b>SIG Apps 的 Sandbox 原语：</b>把“有状态 Pod”做成 CRD + controller。</p>
+        <ul class="c-list">
+          <li>Sandbox / SandboxTemplate / SandboxClaim / SandboxWarmPool；隔离交给 RuntimeClass（gVisor / Kata），提供稳定 hostname 与网络身份；v1.0.x 于 2026 发布。</li>
+        </ul>
+      </article>
+    </div>
+    <div class="note"><b>底层原语：</b>Firecracker（38.4k★，KVM microVM）、gVisor（20.3k★，用户态内核 Sentry / runsc）、Kata Containers、E2B Runtime（Apache-2.0，Firecracker 控制面）、OpenKruise Agents、Volcano AgentCube、Agent Substrate 等编排层。</div>
+  </div>
+</section>
+
+<!-- ============ 18 SANDBOX COMPARISON ============ -->
+<section class="slide a-rose" id="s18" data-sec="B · 执行沙箱" data-title="沙箱横向对比">
+  <header class="s-head">
+    <div class="kicker">Comparison <span class="sep">/ 横向对比</span></div>
+    <h2 class="h2">从“隔离边界”选沙箱：<em>microVM、用户态内核，还是内核策略</em></h2>
+  </header>
+  <div class="s-body">
+    <div class="tblwrap" style="flex:1;min-height:0;display:flex">
+      <table class="tbl xs" style="width:100%;align-self:stretch;--a:#fb7185">
+        <thead><tr><th style="width:15%">项目 · 创建 · stars</th><th style="width:18%">隔离边界</th><th style="width:20%">启动 / 恢复</th><th style="width:18%">状态能力</th><th style="width:14%">形态</th><th style="width:15%">适合</th></tr></thead>
+        <tbody>
+          <tr><td class="n">OpenSandbox<small>2025-12 · 18,640★</small></td><td>runc → gVisor / Kata / Firecracker / PeerPods</td><td><span class="m">65.3 ms P50</span>（Fast Sandbox，串行）</td><td>pause/resume、snapshot、warm pool、auto-pause</td><td>自托管平台：Docker → K8s</td><td>生产级 Agent 平台、多租户</td></tr>
+          <tr><td class="n">CubeSandbox<small>2026-04 · 13,737★</small></td><td>RustVMM + KVM，独立 Guest kernel</td><td>E2B 级；未统一披露</td><td>跨节点 pause/resume、快照、Cubestor、动态扩容</td><td>自托管集群</td><td>E2B 兼容、多节点、K8s</td></tr>
+          <tr><td class="n">BoxLite<small>2025-12 · 2,798★</small></td><td>KVM / Hypervisor.framework microVM</td><td>库级快启；未披露单值</td><td>per-box QCOW2、持久化、clone、.boxlite 导出</td><td>嵌入库 + 可选 REST</td><td>笔记本 / 边缘到云同一引擎</td></tr>
+          <tr><td class="n">microsandbox<small>2024-10 · 9,607★</small></td><td>libkrun microVM</td><td><span class="m">&lt;100 ms</span> boot（M1）</td><td>fork、snapshot / restore</td><td>CLI / SDK / MCP</td><td>local-first、开发与 CI</td></tr>
+          <tr><td class="n">smolvm<small>2025-12 · 7,500★</small></td><td>libkrun + libkrunfw microVM</td><td>未披露</td><td>branchable、持久环境、OCI 直接 boot</td><td>可嵌入库 / CLI</td><td>便携 dev 环境、默认断网</td></tr>
+          <tr><td class="n">zeroboot<small>2026-03 · 2,501★</small></td><td>Firecracker microVM（KVM）</td><td><span class="m">0.79 ms</span> p50 spawn；~8 ms fork+exec</td><td>快照 CoW fork；每 sandbox 265 KB</td><td>HTTP API / SDK</td><td>海量短任务、每 turn 一个沙箱</td></tr>
+          <tr><td class="n">Sandstorm<small>2026-05 · 5,975★</small></td><td>gVisor 或 Firecracker</td><td>wake from frozen 100 / 165 ms</td><td>hot / frozen / snapshot / detached 四级</td><td>单 master + 多 node</td><td>单机密度、突发流量</td></tr>
+          <tr><td class="n">pullrun<small>2026-06 · 139★</small></td><td>Firecracker / 容器 / Apple VM 四层</td><td>冷启 ~500 ms；<span class="m">restore ~150 ms</span></td><td>commit、memory snapshot、group sandbox</td><td>CLI + MCP</td><td>自托管、多种隔离层</td></tr>
+          <tr><td class="n">OpenShell<small>2026-02 · ~22k★</small></td><td>内核策略：Landlock + seccomp + netns + Supervisor</td><td>未披露（沙箱启动）</td><td>网络策略热更新；凭据代理；审计；策略证明</td><td>Gateway / Supervisor / CLI</td><td>合规、最小权限、企业 fleet</td></tr>
+          <tr><td class="n">nono<small>2026-01 · 5,627★</small></td><td>内核强制沙箱（每工具）</td><td>未披露（低延迟）</td><td>原子回滚、加密审计、Sigstore 证明</td><td>单二进制 CLI</td><td>开发者本机、本地 Agent</td></tr>
+          <tr><td class="n">K8s Agent Sandbox<small>2025-08 · 5,014★</small></td><td>RuntimeClass：gVisor / Kata</td><td>取决于 runtime；warm pool 预热</td><td>SandboxClaim、WarmPool、稳定网络身份</td><td>CRD + controller</td><td>已有 K8s 平台的团队</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note">“未披露”表示 README / 文档未给出可直接比较的数字；不同项目的 benchmark 负载不同，不宜跨行比较绝对值。</div>
+  </div>
+</section>
+
+<!-- ============ 19 SECTION C ============ -->
+<section class="slide section a-amber" id="s19" data-sec="SECTION C · 推理 OS" data-title="推理 OS：把模型当作进程">
+  <div class="sec-grid">
+    <div class="letter" style="background:linear-gradient(160deg,#fbbf24,rgba(255,255,255,.08) 85%);-webkit-background-clip:text;background-clip:text">C</div>
+    <div>
+      <div class="kicker" style="color:#fbbf24">Section C <span class="sep">/ 赛道三</span></div>
+      <h2>推理 OS：<br>把模型当作进程</h2>
+      <p class="desc">从“在 Linux 上跑一个推理框架”，到“<b>为推理造一个 OS</b>”：ring&nbsp;0 直接驱动 GPU、模型对象替代页、Step 替代进程、KV cache 成为可换出的存储层。</p>
+      <div class="chips sec-chips" style="--a:#fbbf24">
+        <span class="chip hot" style="--a:#fbbf24">Bare-metal OS：ModelOS · GCPU · jitllm</span>
+        <span class="chip hot" style="--a:#fbbf24">Agent OS：AIOS · OpenInfer</span>
+        <span class="chip hot" style="--a:#fbbf24">Serving 引擎：TokenSpeed</span>
+        <span class="chip hot" style="--a:#fbbf24">KV / 权重存储：LMCache · 3FS · CacheFS · kvcached</span>
+      </div>
+      <div class="sec-stats">
+        <div class="sec-stat"><b>2.4×</b><span>ModelOS 短请求<br>vs SGLang（论文）</span></div>
+        <div class="sec-stat"><b>73.4×</b><span>ModelOS 冷启动<br>（论文，最高）</span></div>
+        <div class="sec-stat"><b>6–11%</b><span>decode 阶段 GPU<br>math unit 忙碌占比</span></div>
+        <div class="sec-stat"><b>100 PiB</b><span>3FS 中 KV cache<br>容量（生产）</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 20 MODELOS ============ -->
+<section class="slide a-amber" id="s20" data-sec="C · 推理 OS" data-title="ModelOS：没有进程的 OS">
+  <header class="s-head">
+    <div class="kicker">Featured project <span class="sep">/ 代表项目 03</span></div>
+    <h2 class="h2">ModelOS：没有进程、没有用户态、没有文件系统，<em>只管理模型</em></h2>
+  </header>
+  <div class="s-body">
+    <div class="feature">
+      <div class="feat-left">
+        <div class="panel glow" style="display:flex;flex-direction:column;gap:9px;--a:#fbbf24">
+          <div class="title-row">
+            <div class="monogram" style="--a:#fbbf24">MO</div>
+            <div><div class="t">ModelOS</div><div class="st">yunwei37/modelos · SHTUSIST/modelos</div></div>
+          </div>
+          <p class="c-desc"><b>A bare-metal operating system for LLM inference and training.</b> Boot it on a GPU machine and it comes up serving models. 为 OS-level RSI 设计。</p>
+          <div>
+            <div class="kv"><span class="k">创建</span><span class="v">2026-10-31</span></div>
+            <div class="kv"><span class="k">Stars</span><span class="v">116（镜像仓库）</span></div>
+            <div class="kv"><span class="k">License / Lang</span><span class="v">MIT · Rust</span></div>
+            <div class="kv"><span class="k">论文</span><span class="v">arXiv 2612.35986 · 2026-12-21</span></div>
+          </div>
+        </div>
+        <div class="metrics" style="--a:#fbbf24">
+          <div class="metric"><div class="n">2.4×</div><div class="l">短请求 vs SGLang<br>27B Model Image</div></div>
+          <div class="metric"><div class="n">73.4×</div><div class="l">冷启动加速<br>（论文最高）</div></div>
+          <div class="metric"><div class="n">3.05×</div><div class="l">上下文扩展<br>同硬件 Linux 对比</div></div>
+        </div>
+      </div>
+      <div class="feat-right">
+        <div class="flow">
+          <div class="fnode"><div class="ft">NIC → TCP → HTTP</div><div class="fd">一个 CPU core 完成<br>接收与解析</div></div><div class="far" style="color:#fbbf24">→</div>
+          <div class="fnode"><div class="ft">tokenize → batching</div><div class="fd">请求进入 ready 队列<br>Step Policy 决定 mix</div></div><div class="far" style="color:#fbbf24">→</div>
+          <div class="fnode hot"><div class="ft">Step（fenced）</div><div class="fd">一次带 fence 的 GPU 工作<br>ring 0 直接 launch</div></div><div class="far" style="color:#fbbf24">→</div>
+          <div class="fnode"><div class="ft">SSE tokens</div><div class="fd">同一条控制路径<br>流式返回</div></div>
+        </div>
+        <ul class="bullets tight" style="flex:1;justify-content:space-between">
+          <li><b>模型成为一等公民。</b>Model Image / Model Instance 替代进程；带类型的 <b>Model Object</b>（权重、KV cache、专家、GPU program）替代页；<b>Step</b> 替代调度单元；Stateless Step Policy 统一调度与分层。</li>
+          <li><b>ring 0 直驱 GPU。</b>不经过 CUDA runtime；GPU kernel 直接复用生产二进制（cuBLAS、Strata、SGLang）；权重经 DMA 在磁盘 → RAM → VRAM 之间移动，不再为 CUDA context、allocator、page cache 付出显存。</li>
+          <li><b>一个 core 跑完控制面。</b>从收包到 GPU launch、token 回写都在同一个 owner loop；完成 fence 让调度器在 Step 边界切换请求组合与对象放置。</li>
+          <li><b>论文结果（同一 27B Model Image，对比 Linux serving engines）。</b>短请求 <b>2.4×</b>、过订阅稀疏专家 decode <b>1.75×</b>、上下文 <b>3.05×</b>、冷启动最高 <b>73.4×</b>、park-wake <b>12.5×</b>、六模型过订阅目标达成率 <b>2.8–4.5×</b>。</li>
+          <li><b>原型（RTX 5090 32 GB）。</b>模型可用显存 31.44 GiB，对比 vLLM（利用率 0.85）的 28.85 GiB；128 并发 Qwen3-0.6B（128+128 tokens）2.39 s vs llama.cpp 5.79 s。仓库 status 也坦承长请求与大规模多模型仍不稳定。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="note">来源：README、arXiv:2612.35986（2026-12-21）、设计师技术笔记（2026-11-29）与媒体复核（2026-12-02）。论文数字为作者自报，尚未独立复现。</div>
+  </div>
+</section>
+
+<!-- ============ 21 GCPU ============ -->
+<section class="slide a-lime" id="s21" data-sec="C · 推理 OS" data-title="GCPU：整台电脑跑在 GPU 里">
+  <header class="s-head">
+    <div class="kicker">Featured project <span class="sep">/ 代表项目 04</span></div>
+    <h2 class="h2">GCPU：把整台 <em>Agent 电脑</em>（调度器、文件系统、shell）搬进 GPU</h2>
+  </header>
+  <div class="s-body">
+    <div class="feature">
+      <div class="feat-left">
+        <div class="panel glow" style="display:flex;flex-direction:column;gap:9px;--a:#a3e635">
+          <div class="title-row">
+            <div class="monogram" style="--a:#a3e635">G</div>
+            <div><div class="t">GCPU</div><div class="st">Generated-Computers/GCPU · 2026-12-09</div></div>
+          </div>
+          <p class="c-desc"><b>The model, the agent and its sandbox share one GPU, so the code never has to leave it.</b> 面向 AI 生成代码的安全、快速计算机。</p>
+          <div>
+            <div class="kv"><span class="k">Stars</span><span class="v">369 · 发布仅数周</span></div>
+            <div class="kv"><span class="k">License</span><span class="v">Apache-2.0</span></div>
+            <div class="kv"><span class="k">栈</span><span class="v">Python + CUDA 12.8 · Linux x86-64</span></div>
+            <div class="kv"><span class="k">测试硬件</span><span class="v">A100（sm_80）</span></div>
+          </div>
+        </div>
+        <div class="metrics" style="--a:#a3e635">
+          <div class="metric"><div class="n">2.4×</div><div class="l">首 token 80 ms<br>vs vLLM 193 ms</div></div>
+          <div class="metric"><div class="n">130×</div><div class="l">沙箱更快<br>0.72 s vs 94 s bwrap</div></div>
+          <div class="metric"><div class="n">0.00</div><div class="l">启动后 CPU 核占用<br>2,471 tok/s</div></div>
+        </div>
+      </div>
+      <div class="feat-right">
+        <div class="flow">
+          <div class="fnode hot" style="--a:#a3e635"><div class="ft">Schedule</div><div class="fd">GPU kernel 决定<br>哪些 Agent 先跑</div></div><div class="far" style="color:#a3e635">→</div>
+          <div class="fnode"><div class="ft">Think</div><div class="fd">vLLM 自己的 kernel<br>数学完全一致</div></div><div class="far" style="color:#a3e635">→</div>
+          <div class="fnode"><div class="ft">Act</div><div class="fd">agentd 读 tool call<br>策略检查 → 执行</div></div><div class="far" style="color:#a3e635">→</div>
+          <div class="fnode"><div class="ft">Resume</div><div class="fd">结果回填；记忆<br>从未离开 GPU</div></div>
+        </div>
+        <ul class="bullets tight" style="flex:1;justify-content:space-between">
+          <li><b>一次 CUDA graph，永不结束。</b>CPU 加载模型、建图、启动一个常驻 graph，然后被置为 frozen；每个 Agent turn 都在同一 loop 里转。客户端走共享内存；跨机客户端用 one-sided RDMA 把请求直接写进 GPU 读的内存。</li>
+          <li><b>把一台电脑拆开重装。</b>调度 kernel；GPU 线程上的 <span class="mono">bash / git / python3 / sqlite3</span>；GPU 内存里的文件系统（<b>CoW fork ~15 µs</b>，复制零字节）；常驻 GPU 的对话记忆。工具调用直接从模型 token ID 读出，文件/网页里的文本无法伪造工具调用。</li>
+          <li><b>数据不出卡。</b>加密模式下 prompt、文件、代码只在 GPU 内存解密，宿主只见密文；每 turn 加密开销 58 µs；72/72 红队攻击被拦截。少数必须走真实进程或网络的工具调用交给宿主上的 locked-down host jail。</li>
+          <li><b>实测。</b>16 用户下首 token <b>80 ms</b>（vLLM 193 ms）；1,000 个隔离工具 turn <b>0.72 s</b>（bwrap 94 s）；128 分支 fork / patch / test / diff <b>0.72 s</b>（14.0 s，19×）；2,471 tok/s 时 CPU <b>0.00 cores</b>（vLLM 1.49）。</li>
+          <li><b>代价。</b>16 用户时 p95 token 间隔 38 ms（vLLM 13 ms）；依赖 NVIDIA GPU + CUDA 12.8 + Linux x86-64；无模型权重时也可先用它的 GPU sandbox（MCP 接入 Claude Code / Cursor / Antigravity，或 Python SDK）。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="note">来源：Generated-Computers/GCPU README（含 benchmark 与 4 个示例：backtracking coding agent、best-of-N、confidential enclave、multi-tenant cloud node）；数字为项目自测自报。</div>
+  </div>
+</section>
+
+<!-- ============ 22 INFERENCE OS CARDS ============ -->
+<section class="slide a-amber" id="s22" data-sec="C · 推理 OS" data-title="推理 OS 的其它流派">
+  <header class="s-head">
+    <div class="kicker">Inference &amp; agent OS <span class="sep">/ 其它流派</span></div>
+    <h2 class="h2">不止 ring 0：<em>JIT kernel、inference OS 与 Agent OS</em></h2>
+  </header>
+  <div class="s-body">
+    <div class="grid g2 rows2" style="flex:1;min-height:0">
+      <article class="card dense" style="--a:#fbbf24">
+        <div class="c-top"><div><div class="c-name">jitllm</div><div class="c-org">jitllm/jitllm · 2026-09-08 · Go · Apache-2.0 · 64★</div></div><span class="tag a">OS for inference</span></div>
+        <p class="c-desc"><b>“An operating system for LLM inference.”</b> 一个二进制丢到机器上就能跑模型：像 OS 一样识别硬件、生成 kernel、调度放置、管理“内存”。</p>
+        <ul class="c-list">
+          <li><b>JIT kernel：</b>加载时按模型形状与权重量化生成 x86-64 / ARM64 / PTX / SPIR-V / MSL kernel，再用测量调优 tile、worker、split。</li>
+          <li><b>放置与分页：</b>block 可跑在 CPU 或任意 GPU、可跨多卡；placement 可按 token 改变并带着 KV 状态迁移；大于内存的模型从磁盘按 layer 分页。</li>
+          <li>兼容 OpenAI / Anthropic API；Server / CLI / Desktop / TUI / 可嵌入。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">JIT</span><span class="c-unit">5 种后端<br>CPU⇄GPU 迁移</span></div><div class="c-tags"><span class="tag">paging</span><span class="tag">auto-tune</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#a78bfa">
+        <div class="c-top"><div><div class="c-name">OpenInfer</div><div class="c-org">openinfer.io · arXiv 2611.08720 · 2026-11</div></div><span class="tag a">position paper</span></div>
+        <p class="c-desc"><b>“The GPU Needs an Operating System.”</b> 把 GPU 拆成 SM 时间、tensor core、HBM 带宽、L2、链路和功耗分别定价与调度；用一个常驻 kernel 跑整个模型。</p>
+        <ul class="c-list">
+          <li><b>观测：</b>两个大模型 decode 时 math unit 只有 <b>6–11%</b> 忙；已有特性“回收”四分之一 GPU 来跑可共享任务，真实任务约十分之一，代价是 decode 慢 5%。</li>
+          <li><b>研究系统：</b>单请求 decode 比 vLLM 最佳配置快 3%；共享后台工作时 slow-down <b>&lt;2%</b>；调度器在微秒级“借出”空闲 SM / 内存，再按时收回。</li>
+          <li><b>主张：</b>需要编译器与新芯片特性；推理 OS 是 GPU 利用率的下一步。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">&lt;2%</span><span class="c-unit">共享时 decode<br>slow-down</span></div><div class="c-tags"><span class="tag">resident kernel</span><span class="tag">microsecond</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#22d3ee">
+        <div class="c-top"><div><div class="c-name">AIOS</div><div class="c-org">agiresearch/AIOS · 2024 起 · Python · 6,654★</div></div><span class="tag a">Agent OS</span></div>
+        <p class="c-desc"><b>最早把 LLM 当作 OS “大脑”的 Agent OS。</b> AIOS Kernel 把调度、上下文、内存、存储、工具、访问控制从 Agent 应用里剥出来，像 syscall 一样服务。</p>
+        <ul class="c-list">
+          <li>LLM Core 像 CPU，Agent 通过 AIOS syscall 排队；FIFO / RR 调度器，context manager 做快照与恢复（上下文切换）；memory manager 做 LRU-K 换出。</li>
+          <li>storage manager 管持久状态与回滚；tool manager 统一工具；access manager 做权限；Cerebrum SDK；LiteCUA 把“电脑”做成 MCP server。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">6</span><span class="c-unit">类内核模块<br>scheduler · context · memory…</span></div><div class="c-tags"><span class="tag">syscall</span><span class="tag">COLM 2025</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#fb7185">
+        <div class="c-top"><div><div class="c-name">TokenSpeed</div><div class="c-org">lightseekorg/tokenspeed · 2026-05-06 · MIT · 3,144★</div></div><span class="tag a">agentic serving</span></div>
+        <p class="c-desc"><b>A speed-of-light LLM inference engine for agentic workloads.</b> TensorRT-LLM 级性能 + vLLM 级易用性；PyTorch Foundation 托管，自称“推理引擎界的瑞士”。</p>
+        <ul class="c-list">
+          <li><b>C++ 控制面 FSM + Python 执行面：</b>请求生命周期、KV cache 所有权与 overlap timing 编码成状态机，KV 复用在编译期由类型系统强制安全。</li>
+          <li><b>Kernel 是一等模块：</b>可移植公共 API + 中央 registry；Blackwell 上最快的 MLA 实现之一。Rust 入口经 SMG / Dynamo 用 msgpack 驱动，请求路径无 Python。</li>
+          <li>2026-11：Kimi K3 on GB300 NVL72 达 <b>331 output tok/s/GPU</b>（AgentX）。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">331</span><span class="c-unit">output tok/s/GPU<br>Kimi K3 · GB300</span></div><div class="c-tags"><span class="tag">C++ FSM</span><span class="tag">kernel registry</span></div></div>
+      </article>
+    </div>
+    <div class="note">前作与相邻：LithOS（2025，Rust GPU OS）、Nixie（OSDI'26，消费级 GPU 时间复用）、Strata（OSDI'26，SGLang 分层上下文缓存，最高 5×）。</div>
+  </div>
+</section>
+
+<!-- ============ 23 KV CACHE FS ============ -->
+<section class="slide a-blue" id="s23" data-sec="C · 推理 OS" data-title="KV cache 下沉为文件系统层">
+  <header class="s-head">
+    <div class="kicker">KV cache &amp; weight storage <span class="sep">/ 推理存储</span></div>
+    <h2 class="h2">KV cache 与权重下沉为<em>文件系统层</em>：六个项目，一条数据路径</h2>
+  </header>
+  <div class="s-body">
+    <div class="grid g3 rows2" style="flex:1;min-height:0;grid-template-rows:1fr 1fr">
+      <article class="card dense" style="--a:#22d3ee">
+        <div class="c-top"><div><div class="c-name">CacheFS</div><div class="c-org">aliyun/cachefs · 2026-11-09 · 24★</div></div><span class="tag a">ATC'26</span></div>
+        <p class="c-desc"><b>去中心化只读分布式缓存 FS：</b>把已有目录只读 FUSE 挂载，在所有节点的内存/磁盘按块缓存模型权重。</p>
+        <ul class="c-list">
+          <li>无中心 metadata / coordinator；serf gossip 发现节点与块；命中顺序 local → peer → source，回源时缓存。</li>
+          <li>复用 JuiceFS 架构、为只读重写；vLLM / SGLang 用 POSIX，延迟敏感走 native SDK。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">P2P</span><span class="c-unit">权重块缓存<br>gossip 发现</span></div><div class="c-tags"><span class="tag">FUSE</span><span class="tag">read-only</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#fbbf24">
+        <div class="c-top"><div><div class="c-name">3FS <small>KVCache</small></div><div class="c-org">deepseek-ai/3FS · FUSE + USRBIO</div></div><span class="tag a">100 PiB</span></div>
+        <p class="c-desc"><b>为 AI 训练与推理设计的高性能分布式 FS。</b> vnext 的 KVCache client 直接走 chunk API。</p>
+        <ul class="c-list">
+          <li>生产 300 节点存约 <b>100 PiB</b> KV；日均读 <b>6.3 TiB/s</b>（峰值 10.8），写 530 GiB/s；中位读 14.7 ms。</li>
+          <li>命中率 ~95.0%（V4-Flash）/ 97.6%（V4-Pro）；TTL ≥ 2.7 天（API）、7.7 天（chatbot）；LMCache 有 USRBIO 后端。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">6.3</span><span class="c-unit">TiB/s 日均读<br>14.7 ms p50</span></div><div class="c-tags"><span class="tag">USRBIO</span><span class="tag">FUSE</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#a78bfa">
+        <div class="c-top"><div><div class="c-name">LMCache</div><div class="c-org">LMCache/LMCache · 2024-05 · 12,706★</div></div><span class="tag a">KV 复用</span></div>
+        <p class="c-desc"><b>把 KV cache 从 GPU 里解放出来：</b>在 vLLM、SGLang 等引擎里做 KV 的存储、复用、共享与 offload 层。</p>
+        <ul class="c-list">
+          <li>可插拔存储后端：本地 CPU / 磁盘、远端 3FS（USRBIO）、对象存储、fs:// 等；把 KV chunk 直接送进下一次 prefill。</li>
+          <li>与 vLLM 的分层 offloading、llm-d 的 FS connector 共同演化为“KV cache 的 L2/L3 缓存层”。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">L2/L3</span><span class="c-unit">KV cache 缓存层<br>跨请求/跨实例</span></div><div class="c-tags"><span class="tag">vLLM</span><span class="tag">SGLang</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#fb7185">
+        <div class="c-top"><div><div class="c-name">Mooncake</div><div class="c-org">kvcache-ai/Mooncake · 2024-06</div></div><span class="tag a">7.4k★ · disaggregated</span></div>
+        <p class="c-desc"><b>KV cache 中心的 disaggregated serving 平台：</b>prefill / decode 分离，KV 池化并跨实例高速搬运。</p>
+        <ul class="c-list">
+          <li>Transfer Engine 做 RDMA / TCP 传输；多实例共享 KV pool，按 cache 命中调度。</li>
+          <li>2024 起开源，2026 仍是生产与论文对比的主线系统（EcoServe、Prism 以它为参照）。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">KV pool</span><span class="c-unit">prefill / decode 分离<br>RDMA 传输</span></div><div class="c-tags"><span class="tag">Transfer Engine</span><span class="tag">RDMA</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#a3e635">
+        <div class="c-top"><div><div class="c-name">kvcached <small>Prism</small></div><div class="c-org">ovg-project/kvcached · 2025-05 · 2,009★</div></div><span class="tag a">OSDI'26 Prism</span></div>
+        <p class="c-desc"><b>GPU 内存 ballooning：</b>把操作系统里“回收空闲内存”的思路搬到 GPU，让多个 LLM 统一做空间共享与时间共享。</p>
+        <ul class="c-list">
+          <li>弹性 KV cache：按模型实际需求分配，空闲页被回收给别人；不需要为每个模型预留最大 KV 空间。</li>
+          <li>论文称部署在 <b>10K+ GPU</b>；Prism 用 bursty-group 生产 trace 解释“哪些模型总是同时活跃”。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">10K+</span><span class="c-unit">GPU 部署（论文）<br>memory ballooning</span></div><div class="c-tags"><span class="tag">弹性 KV</span><span class="tag">co-serving</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#60a5fa">
+        <div class="c-top"><div><div class="c-name">vLLM FS tier <small>llm-d</small></div><div class="c-org">vLLM v0.23+ · 2026 · Apache-2.0 · 已上游</div></div><span class="tag a">GPUDirect</span></div>
+        <p class="c-desc"><b>KV cache 分层卸载：文件系统成为 L2。</b> <span class="mono">FSOffloadingSpec</span> 把 KV block 直接写成文件再读回。</p>
+        <ul class="c-list">
+          <li>默认 <span class="mono">fs_backend=gds</span>：GPU↔文件经 GPUDirect Storage 直传，无 host staging；同名 chunk 让多实例共享同一 mount 即共享 KV。</li>
+          <li>非阻塞 lookup、原子写、独立读写线程池；llm-d FS backend 已于 2026-09 进入 vLLM 上游。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">GDS</span><span class="c-unit">GPU↔文件直传<br>无 staging</span></div><div class="c-tags"><span class="tag">FSOffloadingSpec</span><span class="tag">llm-d</span></div></div>
+      </article>
+    </div>
+    <div class="note">OSDI'26 相邻：Strata（SGLang 分层上下文缓存，最高 5× vs vLLM-LMCache）、ECHO、DirectKV、CoPilotIO、EcoServe。</div>
+  </div>
+</section>
+
+<!-- ============ 24 KERNEL ============ -->
+<section class="slide a-violet" id="s24" data-sec="C · 推理 OS" data-title="内核调度：Agent 成为一等负载">
+  <header class="s-head">
+    <div class="kicker">Kernel &amp; eBPF <span class="sep">/ 内核调度</span></div>
+    <h2 class="h2">让内核<em>理解 Agent</em>：tool-call 限额、MCP 调度、920 ns 切换</h2>
+  </header>
+  <div class="s-body">
+    <div class="grid" style="flex:1;min-height:0;grid-template-columns:1.08fr 1fr;grid-template-rows:1fr 1fr">
+      <article class="card" style="--a:#a78bfa;grid-row:span 2">
+        <div class="c-top"><div><div class="c-name">AgentCgroup</div><div class="c-org">eunomia-bpf/agentcgroup · 2026-01-31 · arXiv 2602.09345</div></div><span class="tag a">tool-call 粒度</span></div>
+        <p class="c-desc"><b>首个系统刻画“AI coding Agent 的 OS 资源动力学”，并把 CPU / 内存限额做到每一次 tool call。</b> 它观察到：Agent 的每个工具调用需求差异巨大，又短又猛。</p>
+        <ul class="c-list" style="font-size:12.6px;gap:6px">
+          <li><b>测量：</b>144 个 SWE-rebench 任务 × 2 个模型；<span class="mono">git status</span> 只用 13.5 MB，<span class="mono">pytest</span> 可冲到 518 MB。</li>
+          <li><b>为什么容器级限额不行：</b>按峰值静态预留，在安静阶段会浪费最多 <b>93%</b> 的容量；按平均限额又会在峰值 OOM 掉容器，丢掉积累数分钟、不可复现的 Agent 状态。</li>
+          <li><b>机制：</b>透明 <span class="mono">bash</span> wrapper 拦截每个命令，建一个<b>临时子 cgroup</b>；CPU 由 <span class="mono">sched_ext</span>（scx_flatcg）按 cgroup 权重调度，内存由 <span class="mono">memcg_bpf_ops</span>（struct_ops）在 <span class="mono">memory.high</span> 越界时自定义 throttle、在页面错误率升高时保护高优 cgroup。</li>
+          <li><b>双向反馈：</b><span class="mono">AGENT_RESOURCE_HINT</span> 让 Agent 向上声明“这次要跑测试”；OOM（exit 137）时向 stderr 注入语义反馈，让 Agent 知道该重试还是降级。</li>
+          <li>要求 Linux 6.12+ 与相应内核补丁（memcg_bpf_ops）；属于早期研究原型，多租户隔离与真实集群是下一步。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">µs</span><span class="c-unit">内核态执行<br>sched_ext + memcg_bpf_ops</span></div><div class="c-tags"><span class="tag">cgroup v2</span><span class="tag">eBPF</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#22d3ee">
+        <div class="c-top"><div><div class="c-name">SchedCP <small>sched-agent</small></div><div class="c-org">eunomia-bpf/schedcp · 2025-07-06 · MIT · 126★ · arXiv 2509.01245</div></div><span class="tag a">MCP</span></div>
+        <p class="c-desc"><b>把“优化 Linux 调度器”做成 Agent 可以调用的 MCP 服务。</b> sched-agent 先观测 workload，再生成 / 选择 sched_ext BPF 策略，验证、部署、再学习。</p>
+        <ul class="c-list">
+          <li>工具面：<span class="mono">list_schedulers / run_scheduler / create_and_verify_scheduler / system_monitor / workload</span>。</li>
+          <li>论文：最高 <b>1.79×</b> kernel-build 加速，比 naive agentic 降 <b>13×</b> 成本；生成一次调度器约 33 分钟 / $6，所以只保留验证过的策略。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">1.79×</span><span class="c-unit">kernel build<br>13× 成本下降</span></div><div class="c-tags"><span class="tag">sched_ext</span><span class="tag">MCP</span></div></div>
+      </article>
+      <article class="card dense" style="--a:#fb7185">
+        <div class="c-top"><div><div class="c-name">AKTS</div><div class="c-org">mali-kh/akts · 2026-09-01 · arXiv 2609.12276</div></div><span class="tag a">920 ns</span></div>
+        <p class="c-desc"><b>Agentic Kernel Tail-Call Stitching：</b>LLM Agent 驱动内核策略切换，但 Agent 永远不写内核代码 —— 它的全部输出只是一个整数索引。</p>
+        <ul class="c-list">
+          <li>策略库在 boot 时一次编译并验证，进 <span class="mono">BPF_MAP_TYPE_PROG_ARRAY</span>；hook 上的 dispatcher 用 <span class="mono">bpf_tail_call</span> 跳到索引对应的已证明策略。</li>
+          <li>Linux 6.14：切换 <b>920 ns p50</b>；60,217 次调用中非法索引全部 inert；vLLM workload 上既拿到吞吐策略 <b>97%</b> 的 batch 工作，又匹配延迟策略的 burst 响应。</li>
+        </ul>
+        <div class="c-foot"><div class="c-metric"><span class="c-num">0</span><span class="c-unit">行内核代码由 LLM 生成<br>不安全动作不可表示</span></div><div class="c-tags"><span class="tag">bpf_tail_call</span><span class="tag">sched_ext</span></div></div>
+      </article>
+    </div>
+    <div class="note"><b>另一条证据：</b>eunomia 的 sched_ext × vLLM 实验（gthulhu，2026-10）结论很克制 —— 只有当延迟敏感的宿主工作位于推理关键路径、且在争抢 CPU 时，换 CPU 调度器才帮得上忙；瓶颈在别处时不要指望调度。相关：SchedCP、AgentCgroup、AKTS 均来自或围绕 eunomia / 学术合作。</div>
+  </div>
+</section>
+
+<!-- ============ 25 PAPERS ============ -->
+<section class="slide a-cyan" id="s25" data-sec="D · 论文与趋势" data-title="2026 论文速览">
+  <header class="s-head">
+    <div class="kicker">Research <span class="sep">/ 2026 论文速览</span></div>
+    <h2 class="h2">八篇论文，把 2026 的直觉变成<em>可复现的系统</em></h2>
+  </header>
+  <div class="s-body">
+    <div class="tblwrap" style="flex:1;min-height:0;display:flex">
+      <table class="tbl xs" style="width:100%;align-self:stretch;--a:#22d3ee">
+        <thead><tr><th style="width:17%">论文 · venue / arXiv</th><th style="width:20%">问题</th><th style="width:28%">机制</th><th style="width:35%">关键结果 / 观点</th></tr></thead>
+        <tbody>
+          <tr><td class="n">YoloFS<small>SOSP'26 · arXiv 2604.13536</small></td><td>Agent 误改 / 误删，用户既看不见也收不回</td><td>内核栈式 FS：staging + 逐命令快照（travel）+ 渐进路径权限；Agent-native FS 三原语：introspect effects、undo mutations、gate accesses</td><td>290 起公开误用，<b>40%</b> 不可恢复；11 个隐藏破坏任务中 <b>8 个</b>被 Agent 自纠；112 个常规任务成功率 99%，用户提示 0.9 → <b>0.4</b> 次/任务</td></tr>
+          <tr><td class="n">Fork, Explore, Commit<small>BranchFS · arXiv 2602.08199</small></td><td>分支探索缺少 OS 原语</td><td>branch context：独立文件系统视图 + 受限进程组；FUSE CoW，first-commit-wins，嵌套分支</td><td>O(1) 创建、原子 commit 到父、abort 免费；~4.4k 行 Rust，免 root，任意 POSIX 底座；BranchContext Python 库</td></tr>
+          <tr><td class="n">TClone<small>arXiv 2605.17320 · 2026-05</small></td><td>实时 GUI 工作区 fork 太慢，快照又太重</td><td>兄弟容器 + 匿名内存 CoW 映射 + 文件系统版本视图 + 页缓存 CoW；快速分支与持久化 checkpoint 解耦</td><td>分支创建比 KVM 快 <b>4.9×</b>、比 CRIU 快 <b>3.4×</b>；端到端 CUA 任务延迟降低 1.9× / 1.5×</td></tr>
+          <tr><td class="n">PruneFS<small>arXiv 2612.26545 · 2026-12</small></td><td>checkpoint 整个工作区太贵，很多文件可再生成</td><td>扩展 OverlayFS：checkpointed stack + unversioned Sidecar 共处一个 namespace；内核 hook 追踪写入来源，识别 toolchain 产物</td><td>选择性 checkpoint：可再生成的 build / 依赖产物不进历史，运行时可写且不被回滚影响；面向 coding-agent workspace</td></tr>
+          <tr><td class="n">AgentFS (microVM)<small>arXiv 2612.33321 · 2026-12</small></td><td>有状态 Agent 的 microVM 文件系统：回滚与回收会卡住</td><td>host 用户态 FS（不改进 guest 内核）：共享不可变镜像 + 每 sandbox flat 版本 DAG + 4 KiB CoW journal；split FUSE generation</td><td>10 万 sandbox 准入吞吐 <b>1.59–1,380×</b>；持久快照 <b>1.3–73×</b>；持久回滚 <b>14.8–300×</b>；1,200/1,200 SIGKILL 崩溃一致；标准 virtiofs</td></tr>
+          <tr><td class="n">Filesystems for AI Agents<small>Survey · arXiv 2612.31379</small></td><td>领域缺少共同语言与设计空间</td><td>按“写路径上站着谁”分 6 家族；比较 substrate / interface / isolation / consistency / history / authority</td><td>17 个系统 + 3 个原型；提炼 <b>6 个模式</b>（CoW 每层重造、控制操作进 namespace、travel 而非 rollback、本地副本 + 远端权威、写者不是提交者、决策交给模型）；8 个开放问题</td></tr>
+          <tr><td class="n">ModelOS<small>arXiv 2612.35986 · 2026-12</small></td><td>通用 OS 抽象割裂模型语义与硬件控制</td><td>独立 Rust OS：Model Image / Instance / Object / Step / Relocatable Canonical Program；ring 0 直接用 GPU 与 I/O</td><td>同一 27B 镜像：短请求 <b>2.4×</b>、稀疏专家 decode <b>1.75×</b>、context <b>3.05×</b>、冷启动 <b>73.4×</b>、park-wake <b>12.5×</b>；六模型达成率 2.8–4.5×</td></tr>
+          <tr><td class="n">The GPU Needs an OS<small>OpenInfer · arXiv 2611.08720</small></td><td>decode 时大量 GPU 容量空闲</td><td>把 SM / tensor core / HBM / L2 / 链路 / 功耗分别定价；常驻 kernel 跑整个模型；微秒级借出与收回</td><td>math unit 仅 <b>6–11%</b> 忙；已 ship 特性回收 1/4 GPU（可共享任务）或 1/10（真实任务），decode 慢 5%；研究系统共享 slow-down <b>&lt;2%</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note">OSDI'26 的 Agentic AI / LLM Operations 方向另有：Murakkab、StriaTrace、Prism（kvcached）、Nixie、Strata、Sereno、EcoServe；AKTS 与 AgentCgroup 详见前页。全部数字均为论文自报。</div>
+  </div>
+</section>
+
+<!-- ============ 26 PATTERNS & TRENDS ============ -->
+<section class="slide a-violet" id="s26" data-sec="D · 论文与趋势" data-title="六个模式与五个走向">
+  <header class="s-head">
+    <div class="kicker">Patterns &amp; trends <span class="sep">/ 模式与走向</span></div>
+    <h2 class="h2">从 17 个系统里长出的 <em>6 个模式</em>，和正在发生的 5 个走向</h2>
+  </header>
+  <div class="s-body">
+    <div class="grid g2" style="flex:1;min-height:0;grid-template-columns:1fr 1.06fr">
+      <div class="panel" style="--a:#a78bfa;display:flex;flex-direction:column;gap:6px">
+        <div class="megabadge" style="--a:#a78bfa"><span class="d"></span>Survey 的 6 个模式 · arXiv 2612.31379</div>
+        <div class="row" style="gap:10px;align-items:flex-start"><div class="ic" style="--a:#a78bfa">01</div><div><b style="font-size:13.5px">Copy-on-Write 每一层都在重造</b><div class="c-desc">内核、FUSE、数据库、沙箱运行时都各自实现了 CoW 与快照；同一语义在多层重复出现。</div></div></div>
+        <div class="row" style="gap:10px;align-items:flex-start"><div class="ic" style="--a:#a78bfa">02</div><div><b style="font-size:13.5px">控制操作搬进命名空间</b><div class="c-desc"><span class="mono">.undo/</span>、<span class="mono">/@branch</span>、<span class="mono">/ctx</span>、<span class="mono">/toolfs</span>：commit / branch / checkpoint 变成路径或 CLI，而不是新 API。</div></div></div>
+        <div class="row" style="gap:10px;align-items:flex-start"><div class="ic" style="--a:#a78bfa">03</div><div><b style="font-size:13.5px"> Travel 而不是 rollback</b><div class="c-desc">不销毁被回滚的状态：历史全部保留，rollback 只是“移动到”某个状态。理由：要求回滚的 Agent 自己也可能是错的。</div></div></div>
+        <div class="row" style="gap:10px;align-items:flex-start"><div class="ic" style="--a:#a78bfa">04</div><div><b style="font-size:13.5px">本地副本，远端权威</b><div class="c-desc">sandbox 里都是 working copy；权威在 Store、Postgres、Git 或对象存储；挂载 / 同步只是投影。</div></div></div>
+        <div class="row" style="gap:10px;align-items:flex-start"><div class="ic" style="--a:#a78bfa">05</div><div><b style="font-size:13.5px">写者不是提交者</b><div class="c-desc">Agent 可以写，但 commit 由用户 / 策略 / 上层决定：YoloFS staging、LayerFS branch、OpenShell 审批、BranchFS first-commit-wins。</div></div></div>
+        <div class="row" style="gap:10px;align-items:flex-start"><div class="ic" style="--a:#a78bfa">06</div><div><b style="font-size:13.5px">决策交给模型</b><div class="c-desc">回收、冲突修复、清理开始由 LLM 决定；但动作空间必须被约束（AKTS 只让模型输出索引，AgentCgroup 让模型声明资源需求）。</div></div></div>
+      </div>
+      <div class="panel" style="--a:#22d3ee;display:flex;flex-direction:column;gap:9px">
+        <div class="megabadge" style="--a:#22d3ee"><span class="d"></span>我们看到的 5 个走向 · 2026 →</div>
+        <ul class="bullets tight" style="gap:8px">
+          <li><b>FUSE 成了 Agent OS 的 ABI，但正在被绕过。</b>调查引用的测量显示 FUSE 开销从“几乎无感”到 <b>83%</b>，元数据密集负载最差；于是出现内核态 YoloFS、DeltaFS、TClone，以及 APFS clonefile / reflink 的“无 FUSE 工作区”（Gitslice、graft）。</li>
+          <li><b>Sandbox = process。</b>microVM + snapshot + fork + wake-on-traffic；0.79 ms 的 zeroboot 让“每 turn 一个新沙箱”从口号变成可以算账的选项；K8s 把 Sandbox 做成 CRD。</li>
+          <li><b>内核开始理解 Agent。</b>Landlock + seccomp 做策略底座；sched_ext + memcg_bpf_ops 把限额做到 tool-call 粒度；BPF tail call 把策略切换压到亚微秒。内核调度器第一次有了“Agent 可编程”的接口。</li>
+          <li><b>推理 OS 化。</b>ring 0 直接管 GPU、模型对象取代页、Step 取代进程；GPU 内存 ballooning 与 KV cache 下沉到文件系统（3FS / LMCache / CacheFS / vLLM FS tier）。</li>
+          <li><b>从“沙箱”到“治理”。</b>策略形式化验证（OpenShell policy prover）、凭据代理（nono / OpenShell）、Sigstore 证明来源、加密审计、staged commit —— 安全边界从“别让它跑出去”进化为“可证明它能做什么”。</li>
+        </ul>
+        <div class="callout" style="margin-top:auto">一句话：<b>文件系统在学 OS，沙箱在学进程，推理框架在学调度器</b>；而它们都在解决同一个问题 —— 给不可信的 Agent 一个可信的执行基座。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 27 SELECTION GUIDE ============ -->
+<section class="slide a-cyan" id="s27" data-sec="D · 论文与趋势" data-title="选型指南">
+  <header class="s-head">
+    <div class="kicker">Decision guide <span class="sep">/ 选型指南</span></div>
+    <h2 class="h2">如果你要……<em>六种需求，六组默认答案</em></h2>
+  </header>
+  <div class="s-body">
+    <div class="grid g3" style="flex:1;min-height:0;grid-template-rows:1fr 1fr">
+      <article class="card dense" style="--a:#22d3ee">
+        <div class="c-top"><div class="c-name" style="font-size:16.5px">① 给 coding agent 一个可回滚工作区</div><div class="ic">01</div></div>
+        <div class="chips"><span class="chip hot">LayerFS</span><span class="chip">ContextFS</span><span class="chip">BranchFS</span><span class="chip">Factory VFS</span><span class="chip">Drive9</span></div>
+        <p class="c-desc">要内核级 staging 与逐命令快照 → <b>YoloFS</b>；要单文件、可携带、可 SQL → <b>AgentFS</b>；要 Postgres 并发与 undo → <b>TigerFS</b>。云上从零起步、想托管 SQLite → LayerFS / AgentFS。</p>
+      </article>
+      <article class="card dense" style="--a:#e879f9">
+        <div class="c-top"><div class="c-name" style="font-size:16.5px">② 让 Agent 直接读 SaaS / 数据库</div><div class="ic">02</div></div>
+        <div class="chips"><span class="chip hot">Mirage</span><span class="chip">Airstore</span><span class="chip">ToolFS</span><span class="chip">mcpfs</span><span class="chip">TigerFS</span></div>
+        <p class="c-desc">不想装 FUSE / 不想给 Agent 一堆 MCP → <b>Mirage</b>（虚拟终端 + 虚拟 CLI）；要按视图收窄数据权限 → <b>Airstore</b>；要语义检索 → <b>ragfs</b>。</p>
+      </article>
+      <article class="card dense" style="--a:#fb7185">
+        <div class="c-top"><div class="c-name" style="font-size:16.5px">③ 给每个 Agent 一台机器</div><div class="ic">03</div></div>
+        <div class="chips"><span class="chip hot">OpenSandbox</span><span class="chip">CubeSandbox</span><span class="chip">BoxLite</span><span class="chip">microsandbox</span><span class="chip">smolvm</span></div>
+        <p class="c-desc">海量短任务 → <b>zeroboot</b>（0.79 ms）或 <b>pullrun</b>；单机高密度 → <b>Sandstorm</b>；已上 K8s → <b>Kubernetes Agent Sandbox</b> 或 OpenSandbox；嵌入桌面应用 → BoxLite / microsandbox。</p>
+      </article>
+      <article class="card dense" style="--a:#60a5fa">
+        <div class="c-top"><div class="c-name" style="font-size:16.5px">④ 最小权限 / 合规 / 企业落地</div><div class="ic">04</div></div>
+        <div class="chips"><span class="chip hot">OpenShell</span><span class="chip">nono</span><span class="chip">Anthropic srt</span><span class="chip">K8s Agent Sandbox</span></div>
+        <p class="c-desc">要在内核里执行并证明策略 → <b>OpenShell</b>（Landlock + Supervisor + policy prover）；开发者本机零配置 → <b>nono</b>；只要进程级隔离 → <b>Anthropic srt</b>。</p>
+      </article>
+      <article class="card dense" style="--a:#fbbf24">
+        <div class="c-top"><div class="c-name" style="font-size:16.5px">⑤ 把 LLM 推理压到极限</div><div class="ic">05</div></div>
+        <div class="chips"><span class="chip hot">ModelOS</span><span class="chip">GCPU</span><span class="chip">jitllm</span><span class="chip">TokenSpeed</span><span class="chip">AIOS</span></div>
+        <p class="c-desc">裸机 / 专用 GPU 机 → ModelOS；想把 sandbox 也放 GPU → GCPU；要兼容 OpenAI API 的“单二进制” → TokenSpeed / jitllm；KV 卸载 → LMCache / vLLM FS tier / 3FS / CacheFS；多模型共享 → kvcached。</p>
+      </article>
+      <article class="card dense" style="--a:#a78bfa">
+        <div class="c-top"><div class="c-name" style="font-size:16.5px">⑥ 让 Agent 调内核 / 可编程 OS</div><div class="ic">06</div></div>
+        <div class="chips"><span class="chip hot">AgentCgroup</span><span class="chip">SchedCP</span><span class="chip">AKTS</span></div>
+        <p class="c-desc">先有 Linux 6.12+ 与 sched_ext；按 tool-call 做资源隔离 → AgentCgroup；让 Agent 自动生成 / 验证调度器 → SchedCP；模型不可信、只允许它在预验证策略里选 → AKTS。</p>
+      </article>
+    </div>
+    <div class="note">以上为默认建议，不是绝对结论：项目多为 2026 年新建，版本与 API 仍快速变化；生产使用前请核对最新 release、许可证（注意 Airstore 为 AGPL-3.0，Tarit 为 AGPL-3.0，部分项目使用自定义许可）与数据可迁移性。</div>
+  </div>
+</section>
+
+<!-- ============ 28 OPEN QUESTIONS ============ -->
+<section class="slide a-amber" id="s28" data-sec="D · 论文与趋势" data-title="开放问题与风险">
+  <header class="s-head">
+    <div class="kicker">Open questions <span class="sep">/ 冷水与未解</span></div>
+    <h2 class="h2">热闹之外：<em>8 个开放问题</em>与 5 盆冷水</h2>
+  </header>
+  <div class="s-body">
+    <div class="grid" style="flex:1;min-height:0;grid-template-columns:1fr 1.05fr">
+      <div class="panel" style="--a:#fbbf24;display:flex;flex-direction:column;gap:7px">
+        <div class="megabadge" style="--a:#fbbf24"><span class="d"></span>Survey §6 · 8 个开放设计问题</div>
+        <ol class="numlist" style="gap:8px;font-size:12.6px">
+          <li><span class="nn">Q1</span><div><b>原子性单位是什么？</b> 一次 write、一个 tool call，还是一个 turn？</div></li>
+          <li><span class="nn">Q2</span><div><b>崩溃后必须留下什么？</b> 哪些写要在返回前持久化，哪些可以丢？</div></li>
+          <li><span class="nn">Q3</span><div><b>存储层能否记录“为什么改”？</b> provenance 而不是 diff。</div></li>
+          <li><span class="nn">Q4</span><div><b>CoW 粒度多细？</b> 文件 / block / page；性能与语义的取舍。</div></li>
+          <li><span class="nn">Q5</span><div><b>生成 / 同步出来的视图能承诺什么一致性？</b></div></li>
+          <li><span class="nn">Q6</span><div><b>并发控制放在哪一层？</b> FS、DB、Git，还是上层 Agent 协调？</div></li>
+          <li><span class="nn">Q7</span><div><b>Agent 迁移后，什么一致性还成立？</b></div></li>
+          <li><span class="nn">Q8</span><div><b>Agent workload 到底长什么样？</b> Survey 认为这是最紧迫的问题：文件操作 mix 至今没有公开 trace。</div></li>
+        </ol>
+        <div class="callout" style="margin-top:auto;--a:#fbbf24"><b>最值得等的里程碑：</b>公开的 Agent 文件操作 trace + 可复现的跨系统 benchmark。</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;min-height:0">
+        <div class="card dense" style="--a:#fb7185;flex:1;padding:11px 15px">
+          <div class="c-top"><div class="c-name" style="font-size:15.5px">冷水 1 · FUSE 不是免费的午餐</div></div>
+          <p class="c-desc"><b>开销最高 83%</b>（Survey 引 Vangoor 等），元数据密集负载最差；LayerFS 建 1000 个文件 183 ms，ext4 为 32 ms —— 于是出现 YoloFS、TClone 与无 FUSE 路线。</p>
+        </div>
+        <div class="card dense" style="--a:#fbbf24;flex:1;padding:11px 15px">
+          <div class="c-top"><div class="c-name" style="font-size:15.5px">冷水 2 · 数字不可比，也会过期</div></div>
+          <p class="c-desc"><b>各项目自报 benchmark，负载与硬件不同；</b>ModelOS 的 status 文档也承认部分 headline 来自旧构建，长请求与多模型仍失败。看数字先看日期与工作负载。</p>
+        </div>
+        <div class="card dense" style="--a:#a78bfa;flex:1;padding:11px 15px">
+          <div class="c-top"><div class="c-name" style="font-size:15.5px">冷水 3 · 成熟度与许可证</div></div>
+          <p class="c-desc"><b>Beta 与 reset 并存。</b> Factory VFS 仍 beta、cortexfs 已 reset、LayerFS 2.0 是大重构；Airstore / Tarit 为 AGPL-3.0，部分项目有自定义许可。</p>
+        </div>
+        <div class="card dense" style="--a:#a3e635;flex:1;padding:11px 15px">
+          <div class="c-top"><div class="c-name" style="font-size:15.5px">冷水 4 · 安全边界不只是“隔离”</div></div>
+          <p class="c-desc"><b>GhostApproval 说明审批可被绕开；40% 的误用不可恢复。</b> 策略沙箱仍依赖可信 supervisor 与内核版本（Landlock ABI 3+）；策略证明与运行时实现仍需对齐。</p>
+        </div>
+        <div class="card dense" style="--a:#22d3ee;flex:1;padding:11px 15px">
+          <div class="c-top"><div class="c-name" style="font-size:15.5px">冷水 5 · 托管形态与数据可迁移性</div></div>
+          <p class="c-desc"><b>Turso Cloud、Cloudflare、Cube、Airstore 等都有托管组件：</b>本地模式能否完整替代？数据能否迁出、许可证是否允许你的部署方式，都要在 PoC 前确认。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 29 SOURCES ============ -->
+<section class="slide a-blue" id="s29" data-sec="APPENDIX · 来源" data-title="来源与口径">
+  <header class="s-head">
+    <div class="kicker">Sources &amp; method <span class="sep">/ 来源与口径</span></div>
+    <h2 class="h2">来源、检索口径与<em>可复核链接</em></h2>
+  </header>
+  <div class="s-body">
+    <div class="grid g3" style="flex:1;min-height:0">
+      <div class="panel" style="--a:#22d3ee;display:flex;flex-direction:column;gap:5px">
+        <div class="megabadge" style="--a:#22d3ee"><span class="d"></span>Agent 文件系统</div>
+        <div class="code" style="white-space:normal;font-size:10.9px;line-height:1.62;padding:10px 11px">github.com/Ephemeral-AI-Lab/layerfs
+github.com/strukto-ai/mirage
+github.com/multikernel/branchfs
+github.com/thustorage/ContextFS
+github.com/Factory-AI/vfs
+github.com/mem9-ai/drive9
+github.com/beam-cloud/airstore
+github.com/cloudflare/artifact-fs
+github.com/cloudflare/computer
+github.com/tursodatabase/agentfs
+github.com/timescale/tigerfs
+github.com/YoloFS/YoloFS
+github.com/gianlucamazza/ragfs
+github.com/IceWhaleTech/ToolFS
+github.com/airshelf/mcpfs
+github.com/ericflo/gitoxide-fs
+github.com/lydakis/sandfs
+github.com/AjaxZhan/AgentFense
+github.com/sarathsp06/janusfs
+github.com/neutree-ai/afs</div>
+      </div>
+      <div class="panel" style="--a:#fb7185;display:flex;flex-direction:column;gap:5px">
+        <div class="megabadge" style="--a:#fb7185"><span class="d"></span>执行沙箱与策略</div>
+        <div class="code" style="white-space:normal;font-size:10.9px;line-height:1.62;padding:10px 11px">github.com/opensandbox-group/OpenSandbox
+github.com/TencentCloud/CubeSandbox
+github.com/boxlite-ai/boxlite
+github.com/superradcompany/microsandbox
+github.com/smol-machines/smolvm
+github.com/zerobootdev/zeroboot
+github.com/deeplethe/sandstorm
+github.com/pullrun/pullrun
+github.com/instavm/tarit
+github.com/kgpp34/KumaBox
+github.com/kuasar-sandbox/kuasar-sandbox
+github.com/Corevelos/Corevelos
+github.com/inoio/agents-sandbox
+github.com/earendil-works/gondolin
+github.com/arcboxlabs/arcbox
+github.com/NVIDIA/openshell
+github.com/nolabs-ai/nono
+github.com/anthropics/sandbox-runtime
+github.com/kubernetes-sigs/agent-sandbox
+github.com/davidondrej/cloudroom</div>
+      </div>
+      <div class="panel" style="--a:#fbbf24;display:flex;flex-direction:column;gap:5px">
+        <div class="megabadge" style="--a:#fbbf24"><span class="d"></span>推理 OS / 内核 / 论文</div>
+        <div class="code" style="white-space:normal;font-size:10.9px;line-height:1.62;padding:10px 11px">github.com/yunwei37/modelos
+github.com/Generated-Computers/GCPU
+github.com/jitllm/jitllm
+github.com/lightseekorg/tokenspeed
+github.com/agiresearch/AIOS
+github.com/deepseek-ai/3FS
+github.com/aliyun/cachefs
+github.com/LMCache/LMCache
+github.com/kvcache-ai/Mooncake
+github.com/ovg-project/kvcached
+github.com/eunomia-bpf/agentcgroup
+github.com/eunomia-bpf/schedcp
+github.com/mali-kh/akts
+
+arXiv:2612.31379 · 2612.35986
+arXiv:2612.33321 · 2612.26545
+arXiv:2611.08720 · 2609.12276
+arXiv:2605.17320 · 2604.13536
+arXiv:2602.08199 · 2602.09345</div>
+      </div>
+    </div>
+    <div class="note"><b>检索口径：</b>2026-12-27 通过 GitHub Search API 以 <span class="mono">agent sandbox</span>、<span class="mono">agent operating system llm</span>、<span class="mono">fuse filesystem agent</span>、<span class="mono">llm inference operating system</span>、<span class="mono">llm kernel filesystem</span> 等关键词检索并按 stars 排序，辅以仓库 README / release notes、arXiv、OSDI'26 与 SOSP'26 论文、项目文档与博客。Stars 与创建日期为当日 GitHub 值，仅用于规模参考；所有性能数字均为项目或论文自报，本 deck 未独立复现。列为部署形态而非商业背书；引用与转载前请回查原始来源。</div>
+  </div>
+</section>
+
+<!-- ============ 30 END ============ -->
+<section class="slide cover a-violet" id="s30" data-sec="END · 谢谢" data-title="谢谢">
+  <div class="cover-grid" style="grid-template-columns:1.15fr .85fr">
+    <div>
+      <div class="kicker" style="font-size:12.5px;color:#a78bfa">THE INTERFACE IS THE OPERATING SYSTEM</div>
+      <h1 style="font-size:78px">谢谢<span style="color:#a78bfa">.</span></h1>
+      <p class="lead" style="font-size:19px">记住三句话：<br><b>文件系统在学 OS</b> · <b>沙箱在学进程</b> · <b>推理框架在学调度器</b>。</p>
+      <div class="cover-meta">
+        <span>Agent OS Landscape 2026</span>
+        <span>单文件 HTML · 离线可看</span>
+        <span>← → 翻页 · O 总览 · F 全屏 · P 打印</span>
+      </div>
+    </div>
+    <aside class="panel glow" style="--a:#a78bfa;display:flex;flex-direction:column;gap:10px;align-self:center">
+      <div class="ca-lab" style="font-size:10px">One more thing · 再划 15 个重点</div>
+      <div class="chips">
+        <span class="chip hot" style="--a:#a78bfa">LayerFS</span><span class="chip">Mirage</span><span class="chip">BranchFS</span><span class="chip">YoloFS</span><span class="chip">OpenSandbox</span><span class="chip">CubeSandbox</span><span class="chip">zeroboot</span><span class="chip">OpenShell</span><span class="chip">ModelOS</span><span class="chip">GCPU</span><span class="chip">TokenSpeed</span><span class="chip">kvcached</span><span class="chip">CacheFS</span><span class="chip">AgentCgroup</span><span class="chip">AKTS</span>
+      </div>
+      <div class="hr"></div>
+      <div class="c-desc">讨论 / 指正：<span class="mono">github.com/Ephemeral-AI-Lab/layerfs</span> 是这个领域最好的入口；<span class="mono">arXiv:2612.31379</span> 是目前最完整的分类框架。两者都值得从头读一遍。</div>
+    </aside>
+  </div>
+</section>
+
+
+    <div id="chrome">
+      <div class="brand">Agent-Native OS Landscape · 2026</div>
+      <div class="sect" id="sect"></div>
+      <div class="count" id="count"></div>
+      <div class="nav"><button id="prev" type="button" aria-label="上一页">&#8249;</button><button id="next" type="button" aria-label="下一页">&#8250;</button></div>
+    </div>
+  </div>
+</div>
+
+<div id="overview" aria-hidden="true">
+  <div class="ov-head">
+    <div class="ov-title">全部页面 · 点击跳转 · ← → 翻页 · Esc 关闭</div>
+    <div class="ov-close" id="ovClose">关闭 (Esc)</div>
+  </div>
+  <div class="ov-grid" id="ovGrid"></div>
+</div>
+
+<script>
+(function () {
+  var stage = document.getElementById('stage');
+  var slides = Array.prototype.slice.call(document.querySelectorAll('#stage > .slide'));
+  var total = slides.length;
+  var cur = 0;
+  var countEl = document.getElementById('count');
+  var sectEl = document.getElementById('sect');
+  var progress = document.getElementById('progress');
+  var overview = document.getElementById('overview');
+  var ovGrid = document.getElementById('ovGrid');
+  var ovBuilt = false;
+  var ovOpen = false;
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  function fit() {
+    var k = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+    stage.style.transform = 'translate(-50%, -50%) scale(' + k + ')';
+  }
+
+  function markOv() {
+    if (!ovBuilt) return;
+    var thumbs = ovGrid.querySelectorAll('.ov-thumb');
+    for (var i = 0; i < thumbs.length; i++) thumbs[i].classList.toggle('cur', i === cur);
+  }
+
+  function render() {
+    for (var i = 0; i < total; i++) slides[i].classList.toggle('active', i === cur);
+    if (countEl) countEl.innerHTML = '<b>' + pad(cur + 1) + '</b> / ' + pad(total);
+    if (sectEl) sectEl.textContent = slides[cur].getAttribute('data-sec') || '';
+    if (progress) progress.style.width = ((cur + 1) / total * 100) + '%';
+    document.title = (slides[cur].getAttribute('data-title') || 'Agent OS Landscape 2026') + ' · Agent OS Landscape 2026';
+    markOv();
+  }
+
+  function go(n, silent) {
+    n = Math.max(0, Math.min(total - 1, n));
+    if (n === cur && !silent) return;
+    cur = n;
+    render();
+    try {
+      if (history.replaceState) history.replaceState(null, '', '#' + (cur + 1));
+      else location.hash = '#' + (cur + 1);
+    } catch (e) { /* file:// may restrict history in some browsers */ }
+  }
+
+  function buildOv() {
+    ovGrid.innerHTML = '';
+    slides.forEach(function (s, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ov-thumb';
+      b.setAttribute('aria-label', '跳到第 ' + (i + 1) + ' 页');
+      var inner = document.createElement('div');
+      inner.className = 'inner';
+      var clone = s.cloneNode(true);
+      clone.removeAttribute('id');
+      var withId = clone.querySelectorAll('[id]');
+      for (var j = 0; j < withId.length; j++) withId[j].removeAttribute('id');
+      inner.appendChild(clone);
+      var lab = document.createElement('span');
+      lab.className = 'lab';
+      var t = s.getAttribute('data-title') || '';
+      lab.textContent = (i + 1) + ' · ' + t;
+      var num = document.createElement('span');
+      num.className = 'num';
+      num.textContent = pad(i + 1);
+      b.appendChild(inner);
+      b.appendChild(lab);
+      b.appendChild(num);
+      b.addEventListener('click', function () { closeOv(); go(i); });
+      ovGrid.appendChild(b);
+    });
+    ovBuilt = true;
+  }
+
+  function scrollToCur() {
+    if (!ovBuilt) return;
+    var el = ovGrid.querySelectorAll('.ov-thumb')[cur];
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', inline: 'center' });
+  }
+
+  function openOv() {
+    if (!ovBuilt) buildOv();
+    ovOpen = true;
+    overview.classList.add('open');
+    overview.setAttribute('aria-hidden', 'false');
+    markOv();
+    requestAnimationFrame(scrollToCur);
+  }
+
+  function closeOv() {
+    ovOpen = false;
+    overview.classList.remove('open');
+    overview.setAttribute('aria-hidden', 'true');
+  }
+
+  function toggleOv() { if (ovOpen) closeOv(); else openOv(); }
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      var el = document.documentElement;
+      var req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (req) { try { req.call(el); } catch (e) {} }
+    } else {
+      var exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) { try { exit.call(document); } catch (e) {} }
+    }
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var k = e.key;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (k === 'o' || k === 'O') { e.preventDefault(); toggleOv(); return; }
+    if (k === 'Escape') { if (ovOpen) { e.preventDefault(); closeOv(); } return; }
+    if (k === 'f' || k === 'F') { e.preventDefault(); toggleFullscreen(); return; }
+    if (k === 'p' || k === 'P') { e.preventDefault(); window.print(); return; }
+    var nextKeys = ['ArrowRight', 'ArrowDown', 'PageDown', ' '];
+    var prevKeys = ['ArrowLeft', 'ArrowUp', 'PageUp'];
+    if (nextKeys.indexOf(k) !== -1) {
+      e.preventDefault();
+      if (ovOpen && k === ' ') { closeOv(); return; }
+      go(cur + 1);
+      if (ovOpen) requestAnimationFrame(scrollToCur);
+    } else if (prevKeys.indexOf(k) !== -1) {
+      e.preventDefault();
+      go(cur - 1);
+      if (ovOpen) requestAnimationFrame(scrollToCur);
+    } else if (k === 'Home') {
+      e.preventDefault(); go(0); if (ovOpen) requestAnimationFrame(scrollToCur);
+    } else if (k === 'End') {
+      e.preventDefault(); go(total - 1); if (ovOpen) requestAnimationFrame(scrollToCur);
+    }
+  });
+
+  window.addEventListener('hashchange', function () {
+    var h = parseInt(String(location.hash).replace('#', ''), 10);
+    if (h >= 1 && h <= total && h - 1 !== cur) { cur = h - 1; render(); }
+  });
+
+  window.addEventListener('resize', fit);
+
+  var prevBtn = document.getElementById('prev');
+  var nextBtn = document.getElementById('next');
+  if (prevBtn) prevBtn.addEventListener('click', function () { go(cur - 1); });
+  if (nextBtn) nextBtn.addEventListener('click', function () { go(cur + 1); });
+  var ovClose = document.getElementById('ovClose');
+  if (ovClose) ovClose.addEventListener('click', closeOv);
+  overview.addEventListener('click', function (e) { if (e.target === overview) closeOv(); });
+
+  // Touch swipe (horizontal)
+  var tx = 0, ty = 0;
+  document.addEventListener('touchstart', function (e) {
+    if (e.touches.length !== 1) return;
+    tx = e.touches[0].clientX; ty = e.touches[0].clientY;
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (ovOpen || !e.changedTouches.length) return;
+    var dx = e.changedTouches[0].clientX - tx;
+    var dy = e.changedTouches[0].clientY - ty;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6) go(cur + (dx < 0 ? 1 : -1));
+  }, { passive: true });
+
+  // initial slide from hash
+  var initHash = parseInt(String(location.hash).replace('#', ''), 10);
+  if (initHash >= 1 && initHash <= total) cur = initHash - 1;
+
+  fit();
+  render();
+})();
+
+</script>
+</body>
+</html>
