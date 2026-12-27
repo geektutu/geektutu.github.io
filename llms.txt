@@ -26,8 +26,9 @@
 
 ### 系统与可观测性子知识库
 
-- [系统与可观测性知识库首页](https://geektutu.com/kb/systems/): Linux 内核、内存、调度与传统系统观测独立子知识库，1 篇主题长文、1 份 8 页 HTML 演示文稿。
+- [系统与可观测性知识库首页](https://geektutu.com/kb/systems/): Linux 内核、内存、调度与传统系统观测独立子知识库，2 篇主题长文、1 份 8 页 HTML 演示文稿。
 - [Linux 冷内存观测（主题笔记）](https://geektutu.com/kb/systems/topics/linux-cold-memory/): Idle Page Tracking、DAMON 与 eBPF 归因的分工、陷阱与验证方法。
+- [Linux 内核内存的占用归因与冷热边界](https://geektutu.com/kb/systems/topics/linux-kernel-memory/): slab / vmalloc / percpu / page_owner / eBPF 的占用归因能力，以及内核内存冷热为何不能照搬 PTE A-bit。
 - [Linux 冷内存观测 HTML 演示文稿](https://geektutu.com/kb/systems/slides/linux-cold-memory.html): 8 页单文件 HTML PPT，支持翻页与全屏。
 - [系统子库机器可读索引](https://geektutu.com/kb/systems/index.json): 主题、演示文稿与元数据清单。
 

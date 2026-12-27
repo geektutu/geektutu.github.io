@@ -1,0 +1,225 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Linux 内核内存的占用归因与冷热边界 · 极客兔兔</title><meta name="description" content="slab / vmalloc / percpu / page_owner / eBPF 能回答什么，为什么内核内存冷热不能照搬 PTE A-bit"><link rel="canonical" href="https://geektutu.com/kb/systems/topics/linux-kernel-memory/"><link rel="alternate" type="application/rss+xml" title="极客兔兔" hreflang="zh-CN" href="https://geektutu.com/feed.xml"><link rel="alternate" type="application/rss+xml" title="极客兔兔" hreflang="en" href="https://geektutu.com/en/feed.xml"><link rel="sitemap" type="application/xml" href="https://geektutu.com/sitemap-index.xml"><!-- Open Graph --><meta property="og:site_name" content="极客兔兔"><meta property="og:type" content="article"><meta property="og:title" content="Linux 内核内存的占用归因与冷热边界 · 极客兔兔"><meta property="og:description" content="slab / vmalloc / percpu / page_owner / eBPF 能回答什么，为什么内核内存冷热不能照搬 PTE A-bit"><meta property="og:url" content="https://geektutu.com/kb/systems/topics/linux-kernel-memory/"><meta property="og:image" content="https://geektutu.com/og-default.png"><meta property="og:image:alt" content="Linux 内核内存的占用归因与冷热边界 · 极客兔兔"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:locale" content="zh_CN"><meta property="article:modified_time" content="2026-12-27"><!-- Twitter --><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Linux 内核内存的占用归因与冷热边界 · 极客兔兔"><meta name="twitter:description" content="slab / vmalloc / percpu / page_owner / eBPF 能回答什么，为什么内核内存冷热不能照搬 PTE A-bit"><meta name="twitter:image" content="https://geektutu.com/og-default.png"><!-- 结构化数据：全站 WebSite，子页面通过 head slot 追加 --><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"极客兔兔","alternateName":"Geektutu","url":"https://geektutu.com/","inLanguage":"zh-CN","potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://geektutu.com/search/?q={search_term_string}"},"query-input":"required name=search_term_string"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://geektutu.com/"},{"@type":"ListItem","position":2,"name":"知识库","item":"https://geektutu.com/kb/"},{"@type":"ListItem","position":3,"name":"系统与可观测性","item":"https://geektutu.com/kb/systems/"},{"@type":"ListItem","position":4,"name":"主题笔记","item":"https://geektutu.com/kb/systems/#topics"},{"@type":"ListItem","position":5,"name":"Linux 内核内存的占用归因与冷热边界"}]}</script><link rel="icon" type="image/png" href="/icon.png"><link rel="preload" href="/fonts/literata-latin-subset.woff2" as="font" type="font/woff2" crossorigin><!-- 内联防 FOUC：首帧前应用主题 --><script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('theme');
+          var dark = stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (dark) document.documentElement.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script><!-- 语言偏好：手动切换过的语言优先（记录于 localStorage），否则按浏览器语言跳转；爬虫不跳转 --><script>(function(){const lang = "zh";
+const alternatePath = null;
+
+      (function () {
+        var KEY = 'lang';
+        // 委托监听切换按钮的点击，模块脚本加载前也能记录
+        document.addEventListener(
+          'click',
+          function (e) {
+            var a = e.target instanceof Element ? e.target.closest('a[data-lang-toggle]') : null;
+            if (a) {
+              try {
+                localStorage.setItem(KEY, a.getAttribute('data-lang-toggle') || '');
+              } catch (err) {}
+            }
+          },
+          true
+        );
+        // 当前页无另一语言版本时不跳转
+        if (!alternatePath) return;
+        var stored = null;
+        try {
+          stored = localStorage.getItem(KEY);
+        } catch (err) {}
+        if (stored === 'zh' || stored === 'en') {
+          if (stored !== lang) location.replace(alternatePath + location.search + location.hash);
+          return;
+        }
+        // 爬虫不跳转，避免影响 SEO
+        if (/bot|crawl|spider|slurp|baidu|yandex|duckduck/i.test(navigator.userAgent)) return;
+        var first = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+        var want = /^zh/i.test(first) ? 'zh' : 'en';
+        if (want !== lang) location.replace(alternatePath + location.search + location.hash);
+      })();
+    })();</script><link rel="stylesheet" href="/_astro/Layout.NyhHkQsQ.css"></head><body class="min-h-screen relative"><div class="paper-grain" aria-hidden="true"></div><div class="relative z-10 flex min-h-screen flex-col"><header class="sticky top-0 z-40 border-b border-line bg-paper/85 backdrop-blur no-print"><div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-5"><a href="/" class="group flex items-center gap-2.5"><span class="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-surface ring-1 ring-line"><img src="/icon.png" alt="" width="32" height="32" class="h-full w-full object-cover"></span><span class="font-display text-xl font-semibold tracking-tight transition-colors group-hover:text-accent">极客兔兔</span></a><div class="flex items-center gap-2"><nav class="hidden items-center gap-2 sm:flex" aria-label="主导航"><a href="/" class="rounded-full px-3 py-1.5 text-sm transition-colors text-muted hover:text-ink hover:bg-surface">首页</a><a href="/books" class="rounded-full px-3 py-1.5 text-sm transition-colors text-muted hover:text-ink hover:bg-surface">书</a><a href="/kb/" class="rounded-full px-3 py-1.5 text-sm transition-colors bg-accent text-white">知识库</a><a href="/tags" class="rounded-full px-3 py-1.5 text-sm transition-colors text-muted hover:text-ink hover:bg-surface">标签</a><a href="/search" class="rounded-full px-3 py-1.5 text-sm transition-colors text-muted hover:text-ink hover:bg-surface">搜索</a><a href="/about" class="rounded-full px-3 py-1.5 text-sm transition-colors text-muted hover:text-ink hover:bg-surface">关于</a></nav><button id="theme-toggle" type="button" aria-label="切换深色模式" class="ml-1 inline-flex h-9 w-9 items-center justify-center rounded-full border border-line text-muted transition-colors hover:text-accent hover:border-accent/40"><svg id="icon-sun" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden dark:block"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg><svg id="icon-moon" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="block dark:hidden"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button></div></div></header><main class="flex-1"><div class="mx-auto max-w-6xl px-5 py-8 lg:py-10"><nav class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-faint no-print" aria-label="面包屑" data-pagefind-ignore="all"><a href="/" class="transition-colors hover:text-accent">首页</a><span aria-hidden="true">/</span><a href="/kb/" class="transition-colors hover:text-accent">知识库</a><span aria-hidden="true">/</span><a href="/kb/systems/" class="transition-colors hover:text-accent">系统与可观测性</a><span aria-hidden="true">/</span><a href="/kb/systems/#topics" class="transition-colors hover:text-accent">主题笔记</a><span aria-hidden="true">/</span><span class="text-muted" aria-current="page">Linux 内核内存的占用归因与冷热边界</span></nav><div class="mt-6 grid grid-cols-1 lg:grid-cols-[260px_1fr] lg:gap-10"><aside class="no-print hidden lg:sticky lg:top-20 lg:block lg:self-start"><div class="rounded-2xl border border-line bg-paper-soft"><div class="book-toc-scroll relative lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto"><nav class="book-toc px-5 pb-6 pt-5 text-sm" aria-label="系统知识库导航" data-pagefind-ignore="all"><a href="/kb/systems/" class="group block"><p class="text-[0.65rem] font-medium uppercase tracking-[0.25em] text-faint">Systems Knowledge Base</p><p class="mt-1.5 font-display text-base font-semibold leading-snug text-ink transition-colors group-hover:text-accent">系统与可观测性知识库</p></a><div class="mt-4 h-px bg-line" aria-hidden="true"></div><ul class="mt-3 space-y-1"><li><a href="/kb/systems/" class="toc-link block rounded-lg px-2.5 py-1.5 text-[0.9rem] leading-relaxed text-ink/85 hover:bg-surface hover:text-ink">总览</a></li><li><a href="/kb/systems/slides/" class="toc-link block rounded-lg px-2.5 py-1.5 text-[0.9rem] leading-relaxed text-ink/85 hover:bg-surface hover:text-ink">演示文稿</a></li><li><a href="/kb/systems/about/" class="toc-link block rounded-lg px-2.5 py-1.5 text-[0.9rem] leading-relaxed text-ink/85 hover:bg-surface hover:text-ink">知识库说明</a></li></ul><section class="mt-5"><div class="mb-1.5 flex items-center gap-2 px-2.5"><span class="h-[2px] w-3.5 shrink-0 rounded-full bg-accent/70" aria-hidden="true"></span><span class="font-display text-[0.85rem] font-semibold tracking-wide text-ink">主题笔记</span></div><ul class="space-y-0.5"><li><a href="/kb/systems/topics/linux-cold-memory/" class="toc-link block rounded-lg py-1.5 pr-2 pl-7 text-[0.86rem] leading-relaxed text-ink/85 hover:bg-surface hover:text-ink">Linux 冷内存观测：测量冷页，更要测量归因</a></li><li><a href="/kb/systems/topics/linux-kernel-memory/" class="toc-link block rounded-lg py-1.5 pr-2 pl-7 text-[0.86rem] leading-relaxed bg-accent-soft font-medium text-accent shadow-[inset_2px_0_0_var(--accent)]" aria-current="page">Linux 内核内存的占用归因与冷热边界</a></li></ul></section><div class="mt-6 space-y-2 border-t border-line px-2.5 pt-4 text-xs text-faint"><div class="flex items-center justify-between gap-2"><a href="/kb/" class="transition-colors hover:text-accent">← 知识库总入口</a><a href="/kb/agent-os/" class="transition-colors hover:text-accent">Agent OS 子库 →</a></div><div class="flex items-center justify-between gap-2"><a href="/kb/systems/index.json" class="font-mono transition-colors hover:text-accent">index.json</a></div></div></nav></div></div></aside><div class="min-w-0"><details class="mb-6 rounded-2xl border border-line bg-paper-soft lg:hidden no-print"><summary class="cursor-pointer list-none px-4 py-3 text-sm font-medium text-ink">知识库目录</summary><div class="book-toc-scroll max-h-[70vh] overflow-y-auto border-t border-line"><nav class="book-toc px-5 pb-6 pt-5 text-sm" aria-label="系统知识库导航" data-pagefind-ignore="all"><a href="/kb/systems/" class="group block"><p class="text-[0.65rem] font-medium uppercase tracking-[0.25em] text-faint">Systems Knowledge Base</p><p class="mt-1.5 font-display text-base font-semibold leading-snug text-ink transition-colors group-hover:text-accent">系统与可观测性知识库</p></a><div class="mt-4 h-px bg-line" aria-hidden="true"></div><ul class="mt-3 space-y-1"><li><a href="/kb/systems/" class="toc-link block rounded-lg px-2.5 py-1.5 text-[0.9rem] leading-relaxed text-ink/85 hover:bg-surface hover:text-ink">总览</a></li><li><a href="/kb/systems/slides/" class="toc-link block rounded-lg px-2.5 py-1.5 text-[0.9rem] leading-relaxed text-ink/85 hover:bg-surface hover:text-ink">演示文稿</a></li><li><a href="/kb/systems/about/" class="toc-link block rounded-lg px-2.5 py-1.5 text-[0.9rem] leading-relaxed text-ink/85 hover:bg-surface hover:text-ink">知识库说明</a></li></ul><section class="mt-5"><div class="mb-1.5 flex items-center gap-2 px-2.5"><span class="h-[2px] w-3.5 shrink-0 rounded-full bg-accent/70" aria-hidden="true"></span><span class="font-display text-[0.85rem] font-semibold tracking-wide text-ink">主题笔记</span></div><ul class="space-y-0.5"><li><a href="/kb/systems/topics/linux-cold-memory/" class="toc-link block rounded-lg py-1.5 pr-2 pl-7 text-[0.86rem] leading-relaxed text-ink/85 hover:bg-surface hover:text-ink">Linux 冷内存观测：测量冷页，更要测量归因</a></li><li><a href="/kb/systems/topics/linux-kernel-memory/" class="toc-link block rounded-lg py-1.5 pr-2 pl-7 text-[0.86rem] leading-relaxed bg-accent-soft font-medium text-accent shadow-[inset_2px_0_0_var(--accent)]" aria-current="page">Linux 内核内存的占用归因与冷热边界</a></li></ul></section><div class="mt-6 space-y-2 border-t border-line px-2.5 pt-4 text-xs text-faint"><div class="flex items-center justify-between gap-2"><a href="/kb/" class="transition-colors hover:text-accent">← 知识库总入口</a><a href="/kb/agent-os/" class="transition-colors hover:text-accent">Agent OS 子库 →</a></div><div class="flex items-center justify-between gap-2"><a href="/kb/systems/index.json" class="font-mono transition-colors hover:text-accent">index.json</a></div></div></nav></div></details><article class="kb-article"><header class="border-b border-line pb-6"><p class="text-xs font-medium uppercase tracking-[0.2em] text-accent">Topic<span class="text-faint"> · 系统可观测性</span></p><h1 class="mt-3 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">Linux 内核内存的占用归因与冷热边界</h1><p class="mt-4 text-base leading-relaxed text-muted">slab / vmalloc / percpu / page_owner / eBPF 能回答什么，为什么内核内存冷热不能照搬 PTE A-bit</p><p class="mt-4 text-xs text-faint">更新于 <time datetime="2026-12-27">2026-12-27</time></p></header><div class="mt-8"><nav class="rounded-2xl border border-line bg-paper-soft p-4 no-print" aria-label="本章目录"><p class="mb-2 text-[0.7rem] font-medium uppercase tracking-widest text-faint">本章目录</p><ul id="section-toc" class="space-y-1.5 text-sm"><li style="padding-left:0rem"><a href="#1-先把两个问题拆开" class="toc-link block text-muted" data-toc-depth="2">1. 先把两个问题拆开</a></li><li style="padding-left:0rem"><a href="#2-linux-66-可观测面" class="toc-link block text-muted" data-toc-depth="2">2. Linux 6.6 可观测面</a></li><li style="padding-left:0rem"><a href="#3-为什么内核冷热不能照搬用户态-pte-a-bit" class="toc-link block text-muted" data-toc-depth="2">3. 为什么内核冷热不能照搬用户态 PTE A-bit</a></li><li style="padding-left:0rem"><a href="#4-访问检测方案对比" class="toc-link block text-muted" data-toc-depth="2">4. 访问检测方案对比</a></li><li style="padding-left:0rem"><a href="#5-kmem-hot-一期-mvp" class="toc-link block text-muted" data-toc-depth="2">5. kmem-hot 一期 MVP</a></li><li style="padding-left:0rem"><a href="#6-后续验证方向" class="toc-link block text-muted" data-toc-depth="2">6. 后续验证方向</a></li><li style="padding-left:0rem"><a href="#参考资料" class="toc-link block text-muted" data-toc-depth="2">参考资料</a></li></ul></nav><div class="markdown mt-6"><blockquote>
+<p>内核内存的「占用归因」已经能落地，「冷热」在 Linux 6.6 上没有通用低开销口径。</p>
+<p>相关阅读：<a href="/kb/systems/topics/linux-cold-memory/">Linux 冷内存观测</a>（用户态逐页冷页与归因）</p>
+</blockquote>
+<h2 id="1-先把两个问题拆开">1. 先把两个问题拆开</h2>
+<ul>
+<li><strong>占用归因</strong>：谁分配、多大、什么调用点/调用栈、哪个 cgroup、活了多久、是否泄漏。</li>
+<li><strong>冷热</strong>：分配之后是否还在被访问。</li>
+</ul>
+<p>前者可以靠 <code>/proc</code>、<code>/sys</code>、debugfs 和 eBPF 账本拼出较完整图景；后者没有对象级通用接口。<strong>分配很久 + 释放很少 ≠ 没被访问</strong>：长期缓存且高频读取的对象，在年龄和 churn 上与真正冷对象完全一样。</p>
+<h2 id="2-linux-66-可观测面">2. Linux 6.6 可观测面</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>来源</th><th>回答的问题</th><th>关键限制</th></tr></thead><tbody><tr><td><code>/proc/meminfo</code></td><td>Slab / SReclaimable / SUnreclaim、KernelStack、PageTables、VmallocUsed、Percpu 等总量</td><td>粗分类，计数重叠/近似，不是严格分区</td></tr><tr><td><code>/proc/slabinfo</code> + <code>/sys/kernel/slab/&#x3C;cache>/*</code></td><td>每个 slab cache 的对象数、对象大小、slabs/order、aliases、<code>reclaim_account</code></td><td>通常需 root；cache 合并会混淆调用点；无年龄/访问</td></tr><tr><td><code>/proc/vmallocinfo</code></td><td>每个 vmalloc/vmap/ioremap 区域的调用者、大小、页数</td><td>通常需 root；caller 是单点地址不是完整栈；<code>vmap</code> 可共享页，页数相加会高估唯一物理内存；排除 <code>ioremap</code></td></tr><tr><td>cgroup v2 <code>memory.stat</code></td><td>每个 cgroup 已记账内核内存（kernel/slab/stack/pagetables/percpu/vmalloc 等）</td><td>只覆盖 <code>__GFP_ACCOUNT</code> 等已记账部分；含子孙不能直接跨层相加</td></tr><tr><td><code>page_owner</code></td><td>每个 buddy 物理页的分配栈、order、pid/tgid、时间戳</td><td>需 <code>CONFIG_PAGE_OWNER</code> + <code>page_owner=on</code>，开销大；slab 页的栈是触发该 slab 页分配的栈，不代表页内每个对象</td></tr><tr><td>slab shrinker debugfs</td><td>哪些可回收子系统还有多少对象（<code>count</code>）</td><td>需 debugfs；不是所有 cache；<code>scan</code> 会实际回收，属于破坏性操作，v1 不执行</td></tr><tr><td><code>kpageflags</code> / <code>kpagecount</code> / <code>kpagecgroup</code></td><td>PFN 页类型、用户映射计数、memcg</td><td>通常需 root；<code>REFERENCED</code>/<code>IDLE</code> 是 LRU 语义，不是 slab 对象访问热度；无 cache/调用栈</td></tr><tr><td>eBPF kmem 账本</td><td>按调用点/栈/cache 的存活对象、字节、年龄、分配/释放速率、生命周期</td><td>稳定 <code>kmem:kmalloc</code> tracepoint 没有 cache 指针/名字；map/ringbuf 有容量和丢事件风险，指针复用会污染账本；不观察访问</td></tr><tr><td><code>kmemleak</code></td><td>未被指针引用的泄漏候选及分配栈</td><td>仅调试；变慢且受寄存器/栈中指针干扰；不是占用冷热工具</td></tr><tr><td>perf/PMU 采样（PEBS/IBS/SPE）</td><td>采样到的 load/store 地址</td><td>依赖 CPU/特权/<code>perf_event_paranoid</code>；是抽样证据，漏采≠冷；地址到 slab 对象归属脆弱</td></tr></tbody></table>
+<h2 id="3-为什么内核冷热不能照搬用户态-pte-a-bit">3. 为什么内核冷热不能照搬用户态 PTE A-bit</h2>
+<ul>
+<li><strong><code>page_idle</code></strong>：只覆盖 LRU/用户页/页缓存；对 SLAB 等非用户页标记会被忽略，永不报告 idle。</li>
+<li><strong>MGLRU</strong>：只管理 LRU folio（匿名/文件/shmem），不覆盖 slab、vmalloc、percpu、页表、内核栈；它是回收策略，不是内核分配器观测接口。</li>
+<li><strong>DAMON <code>paddr</code></strong>：访问检查仍依赖页表 PTE Accessed bit（经 rmap/页表找到映射该 PFN 的页表并清位）；<strong>没有用户 PTE 映射的内核内存不在范围</strong>；即使某页被用户映射，也只反映用户 PTE 侧访问，不代表内核 direct-map 访问。</li>
+<li><strong><code>/proc/kpageflags</code> 的 <code>REFERENCED</code>/<code>IDLE</code></strong>：不是 slab 对象访问热度；<code>kpagecount</code> 也不是内核访问次数。</li>
+</ul>
+<p>更根本的原因是：slab 对象常打包在同一物理页，内核访问是任意 load/store；direct map 常用 2 MiB/1 GiB 大页；同一物理页还可能有 direct map / vmalloc 等多个内核虚拟别名。页级访问都难做准，对象级更难。</p>
+<h2 id="4-访问检测方案对比">4. 访问检测方案对比</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>方案</th><th>能得到什么</th><th>代价与局限</th><th>置信度</th></tr></thead><tbody><tr><td>PMU 采样（数据地址）</td><td>采样到的访问（热证据）</td><td>需特权与 CPU 支持，漏采低频访问</td><td>热：中/高；冷：弱</td></tr><tr><td>自定义内核页表 PTE 扫描 + TLB flush</td><td>页级 Accessed（若拆分大页并覆盖所有别名）</td><td>需内核补丁/模块、内部 MM 符号、TLB shootdown，干扰系统</td><td>页级高、对象级低</td></tr><tr><td>对象级访问钩子 / 编译插桩</td><td>精确对象读写</td><td>重编译内核、运行时开销大</td><td>高但不可落地为通用工具</td></tr><tr><td>子系统语义探针（eBPF/ftrace 打点已知函数）</td><td>特定路径访问代理</td><td>每个子系统单独开发验证，覆盖零散</td><td>中</td></tr><tr><td>分配/释放账本 + 年龄/churn</td><td>存活时间、生命周期、churn</td><td>不观察访问；有丢事件/覆盖风险</td><td>冷仅<strong>低置信代理</strong></td></tr><tr><td>受控 shrinker <code>scan</code></td><td>压力下实际可回收对象</td><td>有破坏性，只覆盖部分 cache</td><td>只说明“当时可回收”</td></tr><tr><td><code>page_idle</code> / MGLRU / DAMON <code>paddr</code></td><td>用户/LRU 页访问</td><td>不适用于无 PTE 内核内存</td><td>不适用</td></tr></tbody></table>
+<blockquote>
+<p>诚实结论：Linux 6.6 没有可直接依赖的「内核 slab 对象冷热」通用数据源。年龄长、churn 低只能标 <code>cold_candidate (confidence=low)</code>；要输出已证明的冷，必须有专用插桩或 PMU 采样加可靠地址归属，并做对照实验。</p>
+</blockquote>
+<h2 id="5-kmem-hot-一期-mvp">5. <code>kmem-hot</code> 一期 MVP</h2>
+<p>目标：只读采集内核内存来源，输出占用归因报告（JSON + Markdown）；可选消费 alloc/free JSONL 账本补充年龄与 churn。</p>
+<pre class="astro-code github-light" style="background-color:#fff;color:#24292e; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="text"><code><span class="line"><span>/proc/meminfo                     ┐</span></span>
+<span class="line"><span>/proc/slabinfo + /sys/kernel/slab ├─ 占用归因：cache / caller / cgroup / vmalloc</span></span>
+<span class="line"><span>/proc/vmallocinfo                 │</span></span>
+<span class="line"><span>cgroup v2 memory.stat             │</span></span>
+<span class="line"><span>shrinker debugfs count            ┘</span></span>
+<span class="line"><span>                                  + 可选 ledger -> 年龄 / churn / 生命周期</span></span>
+<span class="line"><span>                                  v</span></span>
+<span class="line"><span>                         JSON + Markdown 报告</span></span>
+<span class="line"><span>                         热/冷结论带 verdict + confidence</span></span></code></pre>
+<p>关键口径：</p>
+<ul>
+<li>热/冷枚举只有 <code>unknown</code>、<code>cold_candidate (low)</code>，预留 <code>observed_hot/warm</code> 给未来真实访问证据；没有访问信号一律 <code>unknown</code>，不把年龄当上次访问时间。</li>
+<li>排序维度分离：<code>by_occupancy</code>（slab 物理占用 + vmalloc）；ledger 分组按 <code>live_bytes</code>、可选 <code>stack</code>、<code>age_seconds.p50/p90</code> 排序；<code>by_cold_candidate</code> 只收录候选且保留置信度。</li>
+<li>默认只读：不写 shrinker <code>scan</code>、不自动回收、不卸载、不修改内核参数；动作留给后续人工确认或显式 opt-in。</li>
+<li><code>page_owner</code> 全量 dump 与 SLUB <code>alloc_calls</code> 很重，一期只检测可用性，不解析；真实 6.6 测试机的 eBPF 加载、丢事件率和开销待验证。</li>
+</ul>
+<h2 id="6-后续验证方向">6. 后续验证方向</h2>
+<ol>
+<li><strong>轻量配置 vs 归因配置对照</strong>：<code>slab_nomerge</code>、按 cache 的 <code>slub_debug=U</code>、<code>page_owner=on</code> 与生产配置对比开销和 cache 合并影响。</li>
+<li><strong>地面真值实验</strong>：构造已知访问模式的测试模块/负载（高频 stat 的 dentry、长期不用但保持引用的 slab 对象、vmalloc 缓冲、percpu 数据），分别对比 ledger 年龄误差、PMU 采样漏报率、内核 PTE 扫描开销。</li>
+<li><strong>报告增强顺序</strong>：可靠的 eBPF loader → 按需接入 <code>page_owner</code>/SLUB <code>alloc_calls</code> 栈 → 最后才考虑可选 PMU 采样与 <code>observed_hot</code>。</li>
+</ol>
+<h2 id="参考资料">参考资料</h2>
+<ul>
+<li>Linux 6.6 DAMON design（paddr 与 PTE Accessed bit）：<a href="https://www.kernel.org/doc/html/v6.6/mm/damon/design.html">https://www.kernel.org/doc/html/v6.6/mm/damon/design.html</a></li>
+<li>Linux 6.6 DAMON usage：<a href="https://www.kernel.org/doc/html/v6.6/admin-guide/mm/damon/usage.html">https://www.kernel.org/doc/html/v6.6/admin-guide/mm/damon/usage.html</a></li>
+<li>Linux 6.6 Idle Page Tracking：<a href="https://www.kernel.org/doc/html/v6.6/admin-guide/mm/idle_page_tracking.html">https://www.kernel.org/doc/html/v6.6/admin-guide/mm/idle_page_tracking.html</a></li>
+<li>Linux 6.6 Multi-Gen LRU：<a href="https://www.kernel.org/doc/html/v6.6/mm/multigen_lru.html">https://www.kernel.org/doc/html/v6.6/mm/multigen_lru.html</a></li>
+<li>Linux 6.6 page_owner：<a href="https://www.kernel.org/doc/html/v6.6/mm/page_owner.html">https://www.kernel.org/doc/html/v6.6/mm/page_owner.html</a></li>
+<li>Linux 6.6 Shrinker debugfs：<a href="https://www.kernel.org/doc/html/v6.6/admin-guide/mm/shrinker_debugfs.html">https://www.kernel.org/doc/html/v6.6/admin-guide/mm/shrinker_debugfs.html</a></li>
+<li>Linux 6.6 <code>/proc</code> 文档：<a href="https://www.kernel.org/doc/html/v6.6/filesystems/proc.html">https://www.kernel.org/doc/html/v6.6/filesystems/proc.html</a></li>
+<li>Linux 6.6 cgroup v2 memory.stat：<a href="https://www.kernel.org/doc/html/v6.6/admin-guide/cgroup-v2.html">https://www.kernel.org/doc/html/v6.6/admin-guide/cgroup-v2.html</a></li>
+<li>Linux 6.6 SLUB 调试：<a href="https://www.kernel.org/doc/html/v6.6/mm/slub.html">https://www.kernel.org/doc/html/v6.6/mm/slub.html</a></li>
+<li>Linux 6.6 kmem tracepoints：<a href="https://www.kernel.org/doc/html/v6.6/trace/events-kmem.html">https://www.kernel.org/doc/html/v6.6/trace/events-kmem.html</a></li>
+<li>Linux 6.6 kmemleak：<a href="https://www.kernel.org/doc/html/v6.6/dev-tools/kmemleak.html">https://www.kernel.org/doc/html/v6.6/dev-tools/kmemleak.html</a></li>
+</ul></div></div><nav class="mt-10 grid gap-3 border-t border-line pt-6 sm:grid-cols-2 no-print" aria-label="主题导航"><a href="/kb/systems/topics/linux-cold-memory/" class="group flex flex-col gap-1 rounded-2xl border border-line p-4 transition-all hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-md"><span class="text-xs text-faint">← 上一主题</span><span class="font-display font-medium transition-colors group-hover:text-accent">Linux 冷内存观测：测量冷页，更要测量归因</span></a><span></span></nav></article></div></div></div></main><footer class="border-t border-line no-print"><div class="mx-auto flex max-w-6xl flex-col items-center gap-2 px-5 py-8 text-center sm:flex-row sm:justify-between sm:text-left"><p class="text-sm text-muted">© 2026 极客兔兔 · 把技术文章写成书</p><div class="flex items-center gap-4 text-sm text-faint"><a href="/feed.xml" class="transition-colors hover:text-accent">RSS</a><a href="/about" class="transition-colors hover:text-accent">关于</a><a href="https://github.com/geektutu" target="_blank" rel="noreferrer" class="transition-colors hover:text-accent">GitHub</a></div></div><div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-line px-5 py-3 text-xs text-faint"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noreferrer" class="transition-colors hover:text-accent">沪ICP备18001798号-1</a></div><p class="px-5 pb-5 pt-2 text-center text-xs text-faint tabular-nums"><span id="busuanzi_container_site_pv" title="总访问量">👁 <span id="busuanzi_value_site_pv"></span></span><span id="busuanzi_container_page_pv" title="本页阅读量"><span class="mx-2">·</span>📚 <span id="busuanzi_value_page_pv"></span></span></p></footer><!-- 不蒜子访问统计：页面加载完成后异步引入 --><script>
+  window.addEventListener('load', function () {
+    var s = document.createElement('script');
+    s.src = 'https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js';
+    s.async = true;
+    document.body.appendChild(s);
+  });
+</script></div></body></html><script type="module">document.getElementById(`theme-toggle`)?.addEventListener(`click`,()=>{let e=document.documentElement.classList.toggle(`dark`);try{localStorage.setItem(`theme`,e?`dark`:`light`)}catch{}});var e=document.getElementById(`reading-bar`);function t(){if(!e)return;let t=document.documentElement.scrollHeight-window.innerHeight,n=t>0?window.scrollY/t*100:0;e.style.width=n+`%`}window.addEventListener(`scroll`,t,{passive:!0}),window.addEventListener(`resize`,t),t();var n=document.querySelector(`.book-toc-scroll`),r=document.querySelector(`.book-toc [aria-current="page"]`);if(n&&r){let e=r.offsetTop-n.clientHeight/2+r.offsetHeight/2;n.scrollTop=Math.max(0,e)}var i=Array.from(document.querySelectorAll(`#section-toc a`)),a=i.map(e=>document.getElementById(e.getAttribute(`href`).slice(1))).filter(e=>!!e);function o(){let e=null;for(let t of a)t.getBoundingClientRect().top<=120&&(e=t);i.forEach(e=>e.classList.remove(`active`)),e&&i.find(t=>t.getAttribute(`href`)===`#`+e.id)?.classList.add(`active`)}window.addEventListener(`scroll`,o,{passive:!0}),o();</script>

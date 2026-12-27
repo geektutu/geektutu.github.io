@@ -2,7 +2,7 @@
   "updated": "2026-12-27",
   "description": "系统与可观测性知识库索引",
   "counts": {
-    "topics": 1,
+    "topics": 2,
     "presentations": 1
   },
   "tracks": [],
@@ -23,6 +23,13 @@
       "title": "Linux 冷内存观测：测量冷页，更要测量归因",
       "path": "/kb/systems/topics/linux-cold-memory/",
       "summary": "Idle Page Tracking、DAMON 与 eBPF 归因的分工、陷阱与验证方法",
+      "track": "系统可观测性"
+    },
+    {
+      "type": "topic",
+      "title": "Linux 内核内存的占用归因与冷热边界",
+      "path": "/kb/systems/topics/linux-kernel-memory/",
+      "summary": "slab/vmalloc/percpu/page_owner/eBPF 的占用归因能力，以及内核内存冷热为何不能照搬 PTE A-bit",
       "track": "系统可观测性"
     },
     {
