@@ -12,6 +12,15 @@
 - [极客面试](https://geektutu.com/books/interview-questions/): Go 语言笔试面试题（基础语法、并发编程、GC 原理）与机器学习/深度学习常见习题，仓库 [interview-questions](https://github.com/geektutu/interview-questions)。入口见 [Go 面试题汇总](https://geektutu.com/post/qa-golang.html)。
 - [历史博客](https://geektutu.com/books/history/): 早期文章合集，Go/Python/Rust 快速上手教程、TensorFlow 2 中文文档、数据挖掘（Pandas）、建站经历等。
 
+## 公开知识库（Agent OS / Agent 文件系统）
+
+- [知识库首页](https://geektutu.com/kb/): Agent OS、Agent 文件系统、执行沙箱与推理 OS 主题公开知识库，45 个项目笔记、6 篇主题长文、论文索引与原始资料归档。
+- [HTML 演示文稿：Agent OS Landscape 2026](https://geektutu.com/kb/slides/agent-os-landscape-2026.html): 31 页单文件 HTML PPT，支持翻页、总览、全屏与打印。
+- [项目总览](https://geektutu.com/kb/projects/): 按赛道分组的项目索引与元数据（Stars、语言、简介）。
+- [论文索引](https://geektutu.com/kb/papers/): 11 篇核心论文、OSDI'26 相邻系统与阅读路径。
+- [机器可读索引](https://geektutu.com/kb/index.json): 知识库 JSON 索引（项目、主题、论文、演示文稿、原始资料）。
+- 知识库源内容位于仓库 `kb/` 与 `public/kb/`，可被其他 Agent 引用与更新，约定见 `kb/AGENTS.md`。
+
 ## 引用建议
 
-引用本站内容时，请保留作者署名 Geektutu（极客兔兔）并链接到对应文章页（形如 https://geektutu.com/post/<slug>.html）。代码示例的开源协议以各仓库为准。
+引用本站内容时，请保留作者署名 Geektutu（极客兔兔）并链接到对应文章页（形如 https://geektutu.com/post/<slug>.html）。代码示例的开源协议以各仓库为准。知识库中第三方项目 README 的版权归各自项目所有。
