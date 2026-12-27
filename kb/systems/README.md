@@ -16,6 +16,7 @@ Agent OS / Agent 文件系统 / 执行沙箱 / 推理 OS 主题见兄弟子知�
 | 目标 | 从这里开始 |
 | --- | --- |
 | 看 Linux 冷内存观测思路 | [演示文稿](/kb/systems/slides/linux-cold-memory.html) / [主题笔记](/kb/systems/topics/linux-cold-memory/) |
+| 看内核内部内存占用与冷热边界 | [主题笔记](/kb/systems/topics/linux-kernel-memory/) |
 | 看演示文稿列表 | [演示文稿](/kb/systems/slides/) |
 | 机器检索 / 写工具 | [index.json](/kb/systems/index.json) |
 | 回到知识库总入口 | [公开知识库](/kb/) |

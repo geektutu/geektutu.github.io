@@ -11,6 +11,8 @@ updated: 2026-12-27
 > 把「哪些内存很久没用」变成可行动的结论，需要同时回答三个问题：**页面是否被访问过、对应哪块地址、由谁分配**。少任何一个，报告都只能停留在猜测。
 >
 > 演示文稿：[Linux 冷内存观测 PPT](/kb/systems/slides/linux-cold-memory.html)
+>
+> 相关主题：[Linux 内核内存的占用归因与冷热边界](/kb/systems/topics/linux-kernel-memory/)
 
 ## 1. 为什么冷内存难测
 
@@ -118,7 +120,7 @@ updated: 2026-12-27
 
 - **冷的时间尺度**：观察窗口短于工作负载自然周期（如每天一次的定时任务）会把周期性使用误判为冷；需要多轮窗口和 `cold_streak` / `age`，而不是单次 10 秒结论。
 - **THP/hugetlb**：idle 位在 head page，需要整段判定或用户态裂变大页；1GB hugetlb 和 KSM/共享页去重也要单独处理。
-- **内核内存**：PTE A bit 看不到无 PTE 映射的 slab/dentry/inode cache；需要 page_owner、slab 统计或 eBPF kmem 事件，是独立课题。
+- **内核内存**：PTE A bit 看不到无 PTE 映射的 slab/dentry/inode cache；需要 page_owner、slab 统计或 eBPF kmem 事件，已拆成独立主题：[Linux 内核内存的占用归因与冷热边界](/kb/systems/topics/linux-kernel-memory/)。
 - **首次触达**：prototype 用 kprobe `handle_mm_fault` + `(tgid, page)` map；生产需解决大内存 map 容量/淘汰、每次 fault 的开销、以及 first-touch 与 alloc-tid 并存时的展示口径，对跨线程初始化/共享缓冲区特别有价值。
 - **malloc/free 符号级归因**：uprobe `malloc/free` 的原型可拿到单次分配大小/返回值/调用栈；完整覆盖还要 `calloc/realloc/new/delete`、libc 内部绕过导出符号的路径、glibc tcache/arena 跨线程复用、jemalloc/tcmalloc/musl 以及 C++/Go/Java 运行时。
 - **生产开销**：常驻 eBPF 账本、BPF 内过滤、ringbuf 容量和丢弃策略、对目标吞吐/尾延迟的影响需要基准测试；诊断版 idle tracking 的标记/读取也会清 A bit，不适合无约束地在高峰期全机运行。
