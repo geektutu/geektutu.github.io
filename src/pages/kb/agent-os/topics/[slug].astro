@@ -1,0 +1,79 @@
+---
+import { render } from 'astro:content';
+import KbLayout from '../../../../layouts/KbLayout.astro';
+import SectionToc from '../../../../components/SectionToc.astro';
+import { getKbTopics, topicHref, type KbEntry } from '../../../../lib/kb';
+
+export async function getStaticPaths() {
+  const topics = await getKbTopics();
+  return topics.map((topic) => ({
+    params: { slug: topic.data.slug },
+    props: { topic, allTopics: topics },
+  }));
+}
+
+const { topic, allTopics } = Astro.props as { topic: KbEntry; allTopics: KbEntry[] };
+const { Content, headings } = await render(topic);
+const idx = allTopics.findIndex((t) => t.data.slug === topic.data.slug);
+const prev = idx > 0 ? allTopics[idx - 1] : undefined;
+const next = idx >= 0 && idx < allTopics.length - 1 ? allTopics[idx + 1] : undefined;
+const updated = topic.data.updated;
+---
+
+<KbLayout
+  title={topic.data.title}
+  description={topic.data.description}
+  currentPath={topicHref(topic.data.slug)}
+  breadcrumb={[{ label: '主题笔记', href: '/kb/agent-os/#topics' }, { label: topic.data.title }]}
+  ogType="article"
+  modifiedTime={updated}
+>
+  <article class="kb-article">
+    <header class="border-b border-line pb-6">
+      <p class="text-xs font-medium uppercase tracking-[0.2em] text-accent">
+        Topic{topic.data.track && <span class="text-faint"> · {topic.data.track}</span>}
+      </p>
+      <h1 class="mt-3 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+        {topic.data.title}
+      </h1>
+      {topic.data.description && (
+        <p class="mt-4 text-base leading-relaxed text-muted">{topic.data.description}</p>
+      )}
+      {updated && (
+        <p class="mt-4 text-xs text-faint">
+          更新于 <time datetime={updated}>{updated}</time>
+        </p>
+      )}
+    </header>
+
+    <div class="mt-8">
+      <SectionToc headings={headings} lang="zh" />
+      <div class="markdown mt-6"><Content /></div>
+    </div>
+
+    <nav class="mt-10 grid gap-3 border-t border-line pt-6 sm:grid-cols-2 no-print" aria-label="主题导航">
+      {prev ? (
+        <a
+          href={topicHref(prev.data.slug)}
+          class="group flex flex-col gap-1 rounded-2xl border border-line p-4 transition-all hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-md"
+        >
+          <span class="text-xs text-faint">← 上一主题</span>
+          <span class="font-display font-medium transition-colors group-hover:text-accent">{prev.data.title}</span>
+        </a>
+      ) : (
+        <span />
+      )}
+      {next ? (
+        <a
+          href={topicHref(next.data.slug)}
+          class="group flex flex-col items-end gap-1 rounded-2xl border border-line p-4 text-right transition-all hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-md"
+        >
+          <span class="text-xs text-faint">下一主题 →</span>
+          <span class="font-display font-medium transition-colors group-hover:text-accent">{next.data.title}</span>
+        </a>
+      ) : (
+        <span />
+      )}
+    </nav>
+  </article>
+</KbLayout>

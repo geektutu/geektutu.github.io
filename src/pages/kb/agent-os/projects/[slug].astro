@@ -1,0 +1,175 @@
+---
+import { render } from 'astro:content';
+import KbLayout from '../../../../layouts/KbLayout.astro';
+import SectionToc from '../../../../components/SectionToc.astro';
+import {
+  getKbMeta,
+  getKbTopics,
+  getKbProjects,
+  projectHref,
+  topicHref,
+  topicSlugForTrack,
+  type KbEntry,
+} from '../../../../lib/kb';
+
+export async function getStaticPaths() {
+  const projects = await getKbProjects();
+  return projects.map((project) => ({
+    params: { slug: project.data.slug },
+    props: { project, allProjects: projects },
+  }));
+}
+
+const { project, allProjects } = Astro.props as { project: KbEntry; allProjects: KbEntry[] };
+const { Content, headings } = await render(project);
+const meta = getKbMeta();
+const topics = await getKbTopics();
+const deck = meta.decks[0];
+
+const sameTrack = allProjects.filter((p) => p.data.track === project.data.track);
+const trackIdx = sameTrack.findIndex((p) => p.data.slug === project.data.slug);
+const prev = trackIdx > 0 ? sameTrack[trackIdx - 1] : undefined;
+const next = trackIdx >= 0 && trackIdx < sameTrack.length - 1 ? sameTrack[trackIdx + 1] : undefined;
+
+const relatedTopicSlug = topicSlugForTrack(project.data.track);
+const relatedTopic = relatedTopicSlug ? topics.find((t) => t.data.slug === relatedTopicSlug) : undefined;
+const hasDeck = (project.body ?? '').includes('/kb/agent-os/slides/');
+const updated = project.data.updated;
+const modifiedTime = /^\d{4}-\d{2}-\d{2}$/.test(updated) ? new Date(`${updated}T00:00:00Z`).toISOString() : undefined;
+const hasMeta =
+  project.data.stars != null ||
+  Boolean(project.data.created) ||
+  Boolean(project.data.language) ||
+  Boolean(project.data.license);
+---
+
+<KbLayout
+  title={project.data.title}
+  description={project.data.description}
+  currentPath={projectHref(project.data.slug)}
+  breadcrumb={[{ label: '项目总览', href: '/kb/agent-os/projects/' }, { label: project.data.title }]}
+  ogType="article"
+  modifiedTime={modifiedTime}
+  tags={project.data.tags}
+>
+  <article class="kb-article">
+    <header class="border-b border-line pb-6">
+      <p class="text-xs font-medium uppercase tracking-[0.2em] text-accent">
+        Project{project.data.track && <span class="text-faint"> · {project.data.track}</span>}
+      </p>
+      <h1 class="mt-3 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+        {project.data.title}
+      </h1>
+      {project.data.description && (
+        <p class="mt-4 text-base leading-relaxed text-muted">{project.data.description}</p>
+      )}
+
+      <div class="mt-5 flex flex-wrap items-center gap-2 text-xs">
+        {project.data.url && (
+          <a
+            href={project.data.url}
+            target="_blank"
+            rel="noopener"
+            class="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-1 font-mono text-muted transition-colors hover:text-accent"
+          >
+            GitHub ↗
+          </a>
+        )}
+        {project.data.track && (
+          <span class="rounded-full bg-accent-soft px-2.5 py-1 text-accent">{project.data.track}</span>
+        )}
+        {project.data.tags.map((tag) => (
+          <span class="rounded-full bg-surface px-2.5 py-1 text-muted">#{tag}</span>
+        ))}
+        {deck && hasDeck && (
+          <a
+            href={deck.url}
+            target="_blank"
+            rel="noopener"
+            class="rounded-full border border-line px-2.5 py-1 font-medium text-ink transition-colors hover:border-accent/40 hover:text-accent"
+          >
+            HTML 演示文稿 ↗
+          </a>
+        )}
+      </div>
+
+      {hasMeta && (
+        <dl class="mt-5 grid grid-cols-2 gap-3 rounded-2xl border border-line bg-paper-soft p-4 text-sm sm:grid-cols-4">
+          {project.data.stars != null && (
+            <div>
+              <dt class="text-[0.68rem] uppercase tracking-wider text-faint">Stars</dt>
+              <dd class="mt-0.5 font-mono font-medium text-ink tabular-nums">{project.data.stars}</dd>
+            </div>
+          )}
+          {project.data.created && (
+            <div>
+              <dt class="text-[0.68rem] uppercase tracking-wider text-faint">创建日期</dt>
+              <dd class="mt-0.5 font-mono text-ink">{project.data.created}</dd>
+            </div>
+          )}
+          {project.data.language && (
+            <div>
+              <dt class="text-[0.68rem] uppercase tracking-wider text-faint">语言</dt>
+              <dd class="mt-0.5 text-ink">{project.data.language}</dd>
+            </div>
+          )}
+          {project.data.license && (
+            <div>
+              <dt class="text-[0.68rem] uppercase tracking-wider text-faint">License</dt>
+              <dd class="mt-0.5 text-ink">{project.data.license}</dd>
+            </div>
+          )}
+        </dl>
+      )}
+
+      {updated && (
+        <p class="mt-4 text-xs text-faint">
+          更新于 <time datetime={updated}>{updated}</time>
+        </p>
+      )}
+    </header>
+
+    <div class="mt-8">
+      <SectionToc headings={headings} lang="zh" />
+      <div class="markdown mt-6"><Content /></div>
+    </div>
+
+    {relatedTopic && (
+      <aside class="mt-8 rounded-2xl border border-line bg-paper-soft p-5 no-print">
+        <p class="text-xs uppercase tracking-widest text-faint">所属赛道笔记</p>
+        <a
+          href={topicHref(relatedTopic.data.slug)}
+          class="mt-1.5 flex items-center justify-between gap-3 font-display text-lg font-semibold text-ink transition-colors hover:text-accent"
+        >
+          <span>{relatedTopic.data.title}</span>
+          <span aria-hidden="true">→</span>
+        </a>
+      </aside>
+    )}
+
+    <nav class="mt-10 grid gap-3 border-t border-line pt-6 sm:grid-cols-2 no-print" aria-label="项目切换">
+      {prev ? (
+        <a
+          href={projectHref(prev.data.slug)}
+          class="group flex flex-col gap-1 rounded-2xl border border-line p-4 transition-all hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-md"
+        >
+          <span class="text-xs text-faint">← 同赛道上一个</span>
+          <span class="font-display font-medium transition-colors group-hover:text-accent">{prev.data.title}</span>
+        </a>
+      ) : (
+        <span />
+      )}
+      {next ? (
+        <a
+          href={projectHref(next.data.slug)}
+          class="group flex flex-col items-end gap-1 rounded-2xl border border-line p-4 text-right transition-all hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-md"
+        >
+          <span class="text-xs text-faint">同赛道下一个 →</span>
+          <span class="font-display font-medium transition-colors group-hover:text-accent">{next.data.title}</span>
+        </a>
+      ) : (
+        <span />
+      )}
+    </nav>
+  </article>
+</KbLayout>

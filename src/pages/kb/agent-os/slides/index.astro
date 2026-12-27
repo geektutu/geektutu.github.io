@@ -1,0 +1,68 @@
+---
+import KbLayout from '../../../../layouts/KbLayout.astro';
+import { getKbMeta } from '../../../../lib/kb';
+
+const meta = getKbMeta();
+const decks = meta.decks;
+---
+
+<KbLayout
+  title="演示文稿"
+  description="知识库 HTML 格式 PPT 演示文稿列表：单文件自包含、离线可看，支持翻页、总览、全屏与打印。"
+  currentPath="/kb/agent-os/slides/"
+  breadcrumb={[{ label: '演示文稿' }]}
+>
+  <article>
+    <header class="border-b border-line pb-6">
+      <p class="text-xs font-medium uppercase tracking-[0.2em] text-accent">Slides · HTML PPT</p>
+      <h1 class="mt-3 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">演示文稿</h1>
+      <p class="mt-4 text-base leading-relaxed text-muted">
+        知识库演示文稿以单文件 HTML 形式提供：无外部依赖、离线可用，浏览器直接打开即可全屏演示。
+      </p>
+    </header>
+
+    <div class="mt-8 space-y-5">
+      {decks.length === 0 && <p class="text-muted">暂无演示文稿。</p>}
+      {decks.map((deck) => (
+        <section class="relative overflow-hidden rounded-3xl border border-[#1e293b] bg-[#05070f] p-6 text-[#e9eefb] sm:p-8">
+          <div
+            class="pointer-events-none absolute inset-0"
+            style="background: radial-gradient(600px 360px at 90% -10%, rgba(34,211,238,.14), transparent 60%), radial-gradient(520px 360px at 0% 110%, rgba(167,139,250,.15), transparent 60%);"
+          >
+          </div>
+          <div class="relative">
+            <p class="text-xs font-medium uppercase tracking-[0.2em] text-[#22d3ee]">
+              HTML PPT · {deck.slides} 页 · <span class="font-mono normal-case tracking-normal text-[#93a2c0]">{deck.name}</span>
+            </p>
+            <h2 class="mt-3 max-w-3xl font-display text-2xl font-semibold leading-snug">{deck.title}</h2>
+            <p class="mt-3 max-w-2xl text-sm leading-relaxed text-[#93a2c0]">{deck.summary}</p>
+            <div class="mt-5 flex flex-wrap gap-2 text-xs text-[#cfd9ee]">
+              {['← / → 翻页', 'O 缩略图总览', 'F 全屏', 'P 打印为 PDF', '支持触屏滑动'].map((tip) => (
+                <span class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1">{tip}</span>
+              ))}
+            </div>
+            <div class="mt-7 flex flex-wrap gap-3">
+              <a
+                href={deck.url}
+                target="_blank"
+                rel="noopener"
+                class="rounded-full bg-[#22d3ee] px-5 py-2.5 text-sm font-semibold text-[#041016] transition-opacity hover:opacity-90"
+              >
+                打开演示文稿 ↗
+              </a>
+              <a
+                href={`${deck.url}`}
+                class="rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-[#e9eefb] transition-colors hover:border-[#22d3ee]/60 hover:text-[#22d3ee]"
+              >
+                直接查看
+              </a>
+            </div>
+            <p class="mt-5 text-[0.7rem] text-white/35">
+              源文件：<code class="font-mono">{deck.path}</code>；支持浏览器全屏演示或打印导出 PDF。
+            </p>
+          </div>
+        </section>
+      ))}
+    </div>
+  </article>
+</KbLayout>

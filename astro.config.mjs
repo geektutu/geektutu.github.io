@@ -35,10 +35,47 @@ function collectPostDates() {
 }
 const postDates = collectPostDates();
 
+/**
+ * 旧版单库路径 → 拆分后的子知识库路径重定向。
+ * 旧 `/kb/topics|projects|papers|slides|research|about` 统一指向 Agent OS 子知识库；
+ * 曾被短暂归入主库的 Linux 冷内存内容指向系统与可观测性子知识库。
+ */
+function collectKbRedirects() {
+    /** @type {Record<string, string>} */
+    const redirects = {
+        '/kb/about/': '/kb/agent-os/about/',
+        '/kb/papers/': '/kb/agent-os/papers/',
+        '/kb/projects/': '/kb/agent-os/projects/',
+        '/kb/research/': '/kb/agent-os/research/',
+        '/kb/slides/': '/kb/agent-os/slides/',
+        '/kb/topics/linux-cold-memory/': '/kb/systems/topics/linux-cold-memory/',
+    };
+    /**
+     * @param {string} dir
+     * @param {RegExp} pattern
+     */
+    const listSlugs = (dir, pattern) => {
+        if (!existsSync(dir)) return [];
+        return readdirSync(dir)
+            .filter((name) => pattern.test(name) && name !== 'README.md')
+            .map((name) => name.replace(pattern, ''));
+    };
+    const agentDir = fileURLToPath(new URL('./kb/agent-os', import.meta.url));
+    for (const slug of listSlugs(join(agentDir, 'topics'), /\.md$/)) {
+        redirects[`/kb/topics/${slug}/`] = `/kb/agent-os/topics/${slug}/`;
+    }
+    for (const slug of listSlugs(join(agentDir, 'projects'), /\.md$/)) {
+        redirects[`/kb/projects/${slug}/`] = `/kb/agent-os/projects/${slug}/`;
+    }
+    return redirects;
+}
+const kbRedirects = collectKbRedirects();
+
 // https://astro.build/config
 export default defineConfig({
     site: 'https://geektutu.com',
     trailingSlash: 'ignore',
+    redirects: kbRedirects,
     // 中英双语：中文为默认语言（无前缀），英文页面位于 /en/ 下，
     // 双语共用相同 slug（/post/x.html ↔ /en/post/x.html）
     i18n: {

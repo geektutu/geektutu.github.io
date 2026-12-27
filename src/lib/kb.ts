@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { getCollection, type CollectionEntry } from 'astro:content';
 
 export type KbEntry = CollectionEntry<'kb'>;
+export type SystemEntry = CollectionEntry<'systems'>;
 
 export interface KbTrack {
   name: string;
@@ -42,24 +43,50 @@ export interface KbMeta {
 
 // 站点脚本可能被打包进 dist/.prerender，不能依赖 import.meta.url 推算项目根目录
 const ROOT = process.cwd();
-const KB_DIR = join(ROOT, 'kb');
-const PUBLIC_KB = join(ROOT, 'public/kb');
+const KB_DIR = join(ROOT, 'kb/agent-os');
+const PUBLIC_KB = join(ROOT, 'public/kb/agent-os');
+const SYSTEMS_DIR = join(ROOT, 'kb/systems');
+const PUBLIC_SYSTEMS = join(ROOT, 'public/kb/systems');
 
 /** 源索引中的 path（仓库路径）→ 公开 URL */
 function publicUrlForPath(path: string): string {
   const normal = path.replace(/^\.\//, '');
-  if (normal === 'kb/README.md') return '/kb/about/';
-  if (normal === 'kb/index.md' || normal === 'kb/index.json') return normal === 'kb/index.json' ? '/kb/index.json' : '/kb/';
-  if (normal === 'kb/projects/README.md') return '/kb/projects/';
-  if (normal === 'kb/papers/README.md') return '/kb/papers/';
-  let m = normal.match(/^kb\/topics\/([^/]+)\.md$/);
-  if (m) return `/kb/topics/${m[1]}/`;
-  m = normal.match(/^kb\/projects\/([^/]+)\.md$/);
-  if (m) return `/kb/projects/${m[1]}/`;
-  if (normal.startsWith('public/kb/research/data/')) return `/kb/research/data/${normal.slice('public/kb/research/data/'.length)}`;
-  if (normal.startsWith('research/data/')) return `/kb/research/data/${normal.slice('research/data/'.length)}`;
-  if (normal.startsWith('public/kb/slides/')) return `/kb/slides/${normal.slice('public/kb/slides/'.length)}`;
-  if (normal.startsWith('research/') && normal.endsWith('.html')) return `/kb/slides/${normal.split('/').pop()}`;
+  // 系统与可观测性独立子知识库
+  if (normal === 'kb/systems/README.md') return '/kb/systems/about/';
+  if (normal === 'kb/systems/index.md') return '/kb/systems/';
+  if (normal === 'kb/systems/index.json') return '/kb/systems/index.json';
+  if (normal.startsWith('public/kb/systems/slides/')) {
+    return `/kb/systems/slides/${normal.slice('public/kb/systems/slides/'.length)}`;
+  }
+  if (normal.startsWith('systems/slides/')) return `/kb/systems/slides/${normal.slice('systems/slides/'.length)}`;
+  let m = normal.match(/^kb\/systems\/topics\/([^/]+)\.md$/);
+  if (m) return `/kb/systems/topics/${m[1]}/`;
+  if (normal.startsWith('public/kb/systems/research/data/')) {
+    return `/kb/systems/research/data/${normal.slice('public/kb/systems/research/data/'.length)}`;
+  }
+  if (normal.startsWith('systems/research/data/')) {
+    return `/kb/systems/research/data/${normal.slice('systems/research/data/'.length)}`;
+  }
+  // Agent OS 子知识库
+  if (normal === 'kb/agent-os/README.md') return '/kb/agent-os/about/';
+  if (normal === 'kb/agent-os/index.md') return '/kb/agent-os/';
+  if (normal === 'kb/agent-os/index.json') return '/kb/agent-os/index.json';
+  if (normal === 'kb/agent-os/projects/README.md') return '/kb/agent-os/projects/';
+  if (normal === 'kb/agent-os/papers/README.md') return '/kb/agent-os/papers/';
+  m = normal.match(/^kb\/agent-os\/topics\/([^/]+)\.md$/);
+  if (m) return `/kb/agent-os/topics/${m[1]}/`;
+  m = normal.match(/^kb\/agent-os\/projects\/([^/]+)\.md$/);
+  if (m) return `/kb/agent-os/projects/${m[1]}/`;
+  if (normal.startsWith('public/kb/agent-os/research/data/')) {
+    return `/kb/agent-os/research/data/${normal.slice('public/kb/agent-os/research/data/'.length)}`;
+  }
+  if (normal.startsWith('agent-os/research/data/')) {
+    return `/kb/agent-os/research/data/${normal.slice('agent-os/research/data/'.length)}`;
+  }
+  if (normal.startsWith('public/kb/agent-os/slides/')) {
+    return `/kb/agent-os/slides/${normal.slice('public/kb/agent-os/slides/'.length)}`;
+  }
+  if (normal.startsWith('agent-os/slides/')) return `/kb/agent-os/slides/${normal.slice('agent-os/slides/'.length)}`;
   return path;
 }
 
@@ -71,6 +98,26 @@ function firstHeading(file: string): string {
   } catch {
     return '';
   }
+}
+
+/** 扫描演示文稿目录，生成 deck 元数据（标题/摘要优先取索引 entries） */
+function collectDecks(slideDir: string, pathPrefix: string, urlPrefix: string, entries: any[]): KbDeck[] {
+  const decks: KbDeck[] = [];
+  if (!existsSync(slideDir)) return decks;
+  for (const name of readdirSync(slideDir).filter((f) => f.endsWith('.html')).sort()) {
+    const html = readFileSync(join(slideDir, name), 'utf8');
+    const metaEntry = entries.find((e) => e.type === 'presentation' && String(e.path).endsWith(`/${name}`));
+    const titleMatch = html.match(/<title>([^<]+)<\/title>/i);
+    decks.push({
+      name,
+      url: `${urlPrefix}/${name}`,
+      path: `${pathPrefix}/${name}`,
+      title: metaEntry?.title || titleMatch?.[1]?.trim() || name,
+      summary: metaEntry?.summary || '',
+      slides: (html.match(/class="slide(?:\s|")/g) || []).length,
+    });
+  }
+  return decks;
 }
 
 function buildMeta(meta: any): KbMeta {
@@ -89,37 +136,26 @@ function buildMeta(meta: any): KbMeta {
     anchor: `track-${i + 1}`,
   }));
 
-  // 演示文稿（public/kb/slides/*.html）
-  const slideDir = join(PUBLIC_KB, 'slides');
-  const decks: KbDeck[] = [];
-  if (existsSync(slideDir)) {
-    for (const name of readdirSync(slideDir).filter((f) => f.endsWith('.html')).sort()) {
-      const html = readFileSync(join(slideDir, name), 'utf8');
-      const metaEntry = entries.find((e) => e.type === 'presentation' && String(e.path).endsWith(`/${name}`));
-      const titleMatch = html.match(/<title>([^<]+)<\/title>/i);
-      decks.push({
-        name,
-        url: `/kb/slides/${name}`,
-        path: `public/kb/slides/${name}`,
-        title: metaEntry?.title || titleMatch?.[1]?.trim() || name,
-        summary: metaEntry?.summary || '',
-        slides: (html.match(/class="slide(?:\s|")/g) || []).length,
-      });
-    }
-  }
+  // 演示文稿（public/kb/agent-os/slides/*.html）
+  const decks = collectDecks(
+    join(PUBLIC_KB, 'slides'),
+    'public/kb/agent-os/slides',
+    '/kb/agent-os/slides',
+    entries
+  );
 
-  // kb/index.md 中「原始资料 → 项目笔记」映射
+  // kb/agent-os/index.md 中「原始资料 → 项目笔记」映射
   const researchProjectMap = new Map<string, { slug: string; href: string }>();
   try {
     const indexMd = readFileSync(join(KB_DIR, 'index.md'), 'utf8');
     for (const m of indexMd.matchAll(
-      /\|\s*\[[^\]]+\]\((?:\.\.\/)?(?:public\/kb\/)?research\/data\/([^)]+)\)\s*\|\s*\[[^\]]+\]\(projects\/([^)]+)\.md\)/g
+      /\|\s*\[[^\]]+\]\((?:\.\.\/)*(?:public\/kb\/)?(?:agent-os\/)?research\/data\/([^)]+)\)\s*\|\s*\[[^\]]+\]\(projects\/([^)]+)\.md\)/g
     )) {
-      researchProjectMap.set(m[1], { slug: m[2], href: `/kb/projects/${m[2]}/` });
+      researchProjectMap.set(m[1], { slug: m[2], href: `/kb/agent-os/projects/${m[2]}/` });
     }
   } catch {}
 
-  // 原始资料（public/kb/research/data/*）
+  // 原始资料（public/kb/agent-os/research/data/*）
   const dataDir = join(PUBLIC_KB, 'research/data');
   const researchFiles: KbResearchFile[] = [];
   if (existsSync(dataDir)) {
@@ -141,8 +177,8 @@ function buildMeta(meta: any): KbMeta {
             : 'raw';
       researchFiles.push({
         name,
-        path: `public/kb/research/data/${name}`,
-        url: `/kb/research/data/${name}`,
+        path: `public/kb/agent-os/research/data/${name}`,
+        url: `/kb/agent-os/research/data/${name}`,
         title,
         summary: surveyEntry?.summary || '',
         size: stat.size,
@@ -174,25 +210,55 @@ function buildMeta(meta: any): KbMeta {
 
 let cachedMeta: KbMeta | null = null;
 
-/** 公开知识库元数据（直接读取 kb/index.json，无需生成中间文件） */
+/** Agent OS 子知识库元数据（直接读取 kb/agent-os/index.json，无需生成中间文件） */
 export function getKbMeta(): KbMeta {
   if (cachedMeta) return cachedMeta;
   const file = join(KB_DIR, 'index.json');
-  if (!existsSync(file)) throw new Error('知识库索引缺失：kb/index.json 不存在。');
+  if (!existsSync(file)) throw new Error('知识库索引缺失：kb/agent-os/index.json 不存在。');
   cachedMeta = buildMeta(JSON.parse(readFileSync(file, 'utf8')));
   return cachedMeta;
 }
 
+let cachedSystemsMeta: KbMeta | null = null;
+
+/** 系统与可观测性独立子知识库元数据（读取 kb/systems/index.json） */
+export function getSystemsMeta(): KbMeta {
+  if (cachedSystemsMeta) return cachedSystemsMeta;
+  const file = join(SYSTEMS_DIR, 'index.json');
+  if (!existsSync(file)) throw new Error('子知识库索引缺失：kb/systems/index.json 不存在。');
+  const meta = JSON.parse(readFileSync(file, 'utf8'));
+  const entries: any[] = Array.isArray(meta.entries) ? meta.entries : [];
+  const decks = collectDecks(join(PUBLIC_SYSTEMS, 'slides'), 'public/kb/systems/slides', '/kb/systems/slides', entries);
+  cachedSystemsMeta = {
+    updated: meta.updated ?? '',
+    description: meta.description ?? '',
+    counts: {
+      ...(meta.counts ?? {}),
+      topics: entries.filter((e) => e.type === 'topic').length,
+      presentations: decks.length,
+    },
+    tracks: [],
+    decks,
+    researchFiles: [],
+    entries: entries.map((e) => ({ ...e, path: publicUrlForPath(e.path ?? '') })),
+  };
+  return cachedSystemsMeta;
+}
+
 export function kbHref(path = ''): string {
-  return `/kb/${path}`;
+  return `/kb/agent-os/${path}`;
 }
 
 export function topicHref(slug: string): string {
-  return `/kb/topics/${slug}/`;
+  return `/kb/agent-os/topics/${slug}/`;
+}
+
+export function systemTopicHref(slug: string): string {
+  return `/kb/systems/topics/${slug}/`;
 }
 
 export function projectHref(slug: string): string {
-  return `/kb/projects/${slug}/`;
+  return `/kb/agent-os/projects/${slug}/`;
 }
 
 export async function getKbEntries(kind?: KbEntry['data']['kind']): Promise<KbEntry[]> {
@@ -201,8 +267,15 @@ export async function getKbEntries(kind?: KbEntry['data']['kind']): Promise<KbEn
   return [...entries].sort((a, b) => a.data.order - b.data.order || a.data.title.localeCompare(b.data.title));
 }
 
+export async function getSystemEntries(kind?: SystemEntry['data']['kind']): Promise<SystemEntry[]> {
+  const collection = await getCollection('systems');
+  const entries = kind ? collection.filter((e) => e.data.kind === kind) : collection;
+  return [...entries].sort((a, b) => a.data.order - b.data.order || a.data.title.localeCompare(b.data.title));
+}
+
 export const getKbTopics = () => getKbEntries('topic');
 export const getKbProjects = () => getKbEntries('project');
+export const getSystemTopics = () => getSystemEntries('topic');
 
 export async function getKbPaper(): Promise<KbEntry | undefined> {
   const entries = await getKbEntries('paper');
@@ -211,6 +284,11 @@ export async function getKbPaper(): Promise<KbEntry | undefined> {
 
 export async function getKbAbout(): Promise<KbEntry | undefined> {
   const entries = await getKbEntries('about');
+  return entries[0];
+}
+
+export async function getSystemAbout(): Promise<SystemEntry | undefined> {
+  const entries = await getSystemEntries('about');
   return entries[0];
 }
 

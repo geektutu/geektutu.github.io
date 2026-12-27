@@ -1,0 +1,29 @@
+---
+import { render } from 'astro:content';
+import SystemsLayout from '../../../../layouts/SystemsLayout.astro';
+import { getSystemAbout } from '../../../../lib/kb';
+
+const about = await getSystemAbout();
+if (!about) throw new Error('缺少系统知识库说明：kb/systems/README.md');
+const { Content } = await render(about);
+---
+
+<SystemsLayout
+  title="知识库说明"
+  description="系统与可观测性子知识库的目录结构、阅读路径与维护约定"
+  currentPath="/kb/systems/about/"
+  breadcrumb={[{ label: '知识库说明' }]}
+>
+  <article class="kb-article">
+    <header class="border-b border-line pb-6">
+      <p class="text-xs font-medium uppercase tracking-[0.2em] text-accent">About</p>
+      <h1 class="mt-3 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+        {about.data.title}
+      </h1>
+      {about.data.description && (
+        <p class="mt-4 text-base leading-relaxed text-muted">{about.data.description}</p>
+      )}
+    </header>
+    <div class="markdown mt-8"><Content /></div>
+  </article>
+</SystemsLayout>

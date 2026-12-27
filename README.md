@@ -50,12 +50,17 @@ npm run pages # 构建 + 部署到 gh-pages 分支
 
 ## 公开知识库
 
-站点 `/kb/` 为公开知识库（Agent OS / Agent 文件系统 / 执行沙箱 / 推理 OS 等主题）：
+站点 `/kb/` 为公开知识库总入口，按主题域拆分为两个并列的独立子知识库：
 
-- 知识库源内容直接存放在本仓库：笔记在 `kb/`，HTML 演示文稿与原始调研资料在 `public/kb/`。
-- Astro 通过 content collection `kb` 直接读取 `kb/`，无需额外导入/同步脚本；修改 `kb/` 下的 Markdown 后重新构建即可。
-- 机器可读索引端点：`/kb/index.json`；演示文稿：`/kb/slides/agent-os-landscape-2026.html`。
-- 其他 Agent 可直接引用和更新知识库，目录约定与维护规则见 [`kb/AGENTS.md`](kb/AGENTS.md) 与 [`kb/README.md`](kb/README.md)。
+- **Agent OS 子知识库**：`/kb/agent-os/`（Agent OS / Agent 文件系统 / 执行沙箱 / 推理 OS / 内核调度）
+  - 笔记在 `kb/agent-os/`，演示文稿与原始调研资料在 `public/kb/agent-os/`
+  - 独立首页 `/kb/agent-os/`、索引 `/kb/agent-os/index.json`、演示文稿 `/kb/agent-os/slides/agent-os-landscape-2026.html`
+- **系统与可观测性子知识库**：`/kb/systems/`（Linux 内核、内存、调度与传统系统观测）
+  - 笔记在 `kb/systems/`，演示文稿在 `public/kb/systems/`
+  - 独立首页 `/kb/systems/`、索引 `/kb/systems/index.json`、演示文稿 `/kb/systems/slides/linux-cold-memory.html`
+- Astro 通过 content collections `kb`（`kb/agent-os/`）与 `systems`（`kb/systems/`）直接读取，无需额外导入/同步脚本；修改 Markdown 后重新构建即可。
+- 总机器可读索引端点：`/kb/index.json`（汇总两个子库的索引入口与统计）。
+- 其他 Agent 可直接引用和更新知识库，目录约定与维护规则见 [`kb/AGENTS.md`](kb/AGENTS.md)、[`kb/agent-os/README.md`](kb/agent-os/README.md) 与 [`kb/systems/README.md`](kb/systems/README.md)。
 
 站点默认中文，英文页面位于 `/en/` 下，双语共用相同的 slug（`/post/x.html` ↔ `/en/post/x.html`）。
 直接在 `src/content/posts` 下新建 `.md` 文件写独立文章也是没有问题的。

@@ -1,0 +1,93 @@
+---
+import Layout from './Layout.astro';
+import SystemsSidebar from '../components/SystemsSidebar.astro';
+import { getSystemTopics } from '../lib/kb';
+
+interface Crumb {
+  label: string;
+  href?: string;
+}
+
+interface Props {
+  title: string;
+  description?: string;
+  currentPath: string;
+  breadcrumb?: Crumb[];
+  ogType?: 'website' | 'article';
+  modifiedTime?: string;
+  tags?: string[];
+}
+
+const { title, description, currentPath, breadcrumb = [], ogType = 'website', modifiedTime, tags = [] } = Astro.props;
+const topics = await getSystemTopics();
+const crumbs: Crumb[] = [
+  { label: '首页', href: '/' },
+  { label: '知识库', href: '/kb/' },
+  { label: '系统与可观测性', href: '/kb/systems/' },
+  ...breadcrumb,
+];
+
+const site = Astro.site ?? new URL('https://geektutu.com');
+const toLd = (ld: unknown) => JSON.stringify(ld).replace(/</g, '\\u003c');
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: crumbs.map((crumb, i) => ({
+    '@type': 'ListItem',
+    position: i + 1,
+    name: crumb.label,
+    ...(crumb.href ? { item: new URL(crumb.href, site).href } : {}),
+  })),
+};
+---
+
+<Layout
+  lang="zh"
+  title={title}
+  description={description}
+  active="kb"
+  alternate={null}
+  ogType={ogType}
+  modifiedTime={modifiedTime}
+  tags={tags}
+>
+  <script type="application/ld+json" is:inline set:html={toLd(breadcrumbLd)} slot="head" />
+
+  <div class="mx-auto max-w-6xl px-5 py-8 lg:py-10">
+    <nav class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-faint no-print" aria-label="面包屑" data-pagefind-ignore="all">
+      {crumbs.map((crumb, i) => (
+        <>
+          {i > 0 && <span aria-hidden="true">/</span>}
+          {crumb.href && i < crumbs.length - 1 ? (
+            <a href={crumb.href} class="transition-colors hover:text-accent">{crumb.label}</a>
+          ) : (
+            <span class={i === crumbs.length - 1 ? 'text-muted' : ''} aria-current={i === crumbs.length - 1 ? 'page' : undefined}>
+              {crumb.label}
+            </span>
+          )}
+        </>
+      ))}
+    </nav>
+
+    <div class="mt-6 grid grid-cols-1 lg:grid-cols-[260px_1fr] lg:gap-10">
+      <aside class="no-print hidden lg:sticky lg:top-20 lg:block lg:self-start">
+        <div class="rounded-2xl border border-line bg-paper-soft">
+          <div class="book-toc-scroll relative lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto">
+            <SystemsSidebar topics={topics} currentPath={currentPath} />
+          </div>
+        </div>
+      </aside>
+
+      <div class="min-w-0">
+        <details class="mb-6 rounded-2xl border border-line bg-paper-soft lg:hidden no-print">
+          <summary class="cursor-pointer list-none px-4 py-3 text-sm font-medium text-ink">知识库目录</summary>
+          <div class="book-toc-scroll max-h-[70vh] overflow-y-auto border-t border-line">
+            <SystemsSidebar topics={topics} currentPath={currentPath} />
+          </div>
+        </details>
+
+        <slot />
+      </div>
+    </div>
+  </div>
+</Layout>

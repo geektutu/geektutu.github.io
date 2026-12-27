@@ -117,12 +117,29 @@ const kbSchema = z.object({
 
 const kb = defineCollection({
   loader: glob({
-    base: './kb',
+    base: './kb/agent-os',
     pattern: ['topics/*.md', 'projects/*.md', 'papers/*.md', 'README.md', '!projects/README.md'],
     generateId: ({ entry }) => entry.replace(/\.md$/, ''),
   }),
   schema: kbSchema,
 });
 
+/** 独立子知识库：系统与可观测性（Linux 内核、内存、调度与传统系统观测） */
+const systems = defineCollection({
+  loader: glob({
+    base: './kb/systems',
+    pattern: ['topics/*.md', 'README.md'],
+    generateId: ({ entry }) => entry.replace(/\.md$/, ''),
+  }),
+  schema: kbSchema,
+});
+
 // 集合名即键名：posts/books 为中文，posts-en/books-en 为英文（与目录名一致）
-export const collections = { books, posts, 'books-en': booksEn, 'posts-en': postsEn, kb };
+export const collections = {
+  books,
+  posts,
+  'books-en': booksEn,
+  'posts-en': postsEn,
+  kb,
+  systems,
+};

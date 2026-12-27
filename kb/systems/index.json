@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "updated": "2026-12-27",
+  "root": "kb/systems",
+  "description": "系统与可观测性知识库索引",
+  "counts": {
+    "topics": 1,
+    "presentations": 1
+  },
+  "entries": [
+    {
+      "type": "topic",
+      "title": "Linux 冷内存观测：测量冷页，更要测量归因",
+      "path": "kb/systems/topics/linux-cold-memory.md",
+      "summary": "Idle Page Tracking、DAMON 与 eBPF 归因的分工、陷阱与验证方法",
+      "track": "系统可观测性"
+    },
+    {
+      "type": "presentation",
+      "title": "Linux 冷内存观测：从“看起来冷”到可行动归因（8 页 HTML）",
+      "path": "public/kb/systems/slides/linux-cold-memory.html",
+      "summary": "Idle Page Tracking、DAMON、eBPF 归因、first-touch 与 MGLRU 代龄启发",
+      "track": "演示文稿"
+    }
+  ]
+}

@@ -1,0 +1,211 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { getSystemsMeta, getSystemTopics, systemTopicHref } from '../../../lib/kb';
+
+const meta = getSystemsMeta();
+const topics = await getSystemTopics();
+const decks = meta.decks;
+const updated = meta.updated || '';
+const topicCount = topics.length;
+const deckSlides = decks.reduce((n, d) => n + d.slides, 0);
+
+const title = '系统与可观测性知识库';
+const description = `Linux 内核、内存、调度与传统系统观测独立子知识库：${topicCount} 篇主题长文、${deckSlides} 页 HTML 演示文稿。`;
+
+const site = Astro.site ?? new URL('https://geektutu.com');
+const toLd = (ld: unknown) => JSON.stringify(ld).replace(/</g, '\\u003c');
+const pageLd = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: title,
+  description,
+  url: new URL('/kb/systems/', site).href,
+  inLanguage: 'zh-CN',
+  isPartOf: { '@type': 'WebSite', name: '极客兔兔', url: site.href },
+  mainEntity: {
+    '@type': 'ItemList',
+    numberOfItems: topicCount,
+    itemListElement: topics.map((t, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: t.data.title,
+      url: new URL(systemTopicHref(t.data.slug), site).href,
+    })),
+  },
+};
+const stats = [
+  { n: topicCount, label: '主题长文' },
+  { n: decks.length, label: '份 HTML 演示文稿' },
+  { n: deckSlides, label: '页演示文稿' },
+];
+---
+
+<Layout lang="zh" title={title} description={description} active="kb" alternate={null}>
+  <script type="application/ld+json" is:inline set:html={toLd(pageLd)} slot="head" />
+
+  <!-- Hero -->
+  <section class="mx-auto max-w-6xl px-5 pt-12">
+    <p class="mb-3 text-xs font-medium uppercase tracking-[0.2em] text-accent">
+      Systems Knowledge Base{updated && <span class="text-faint"> · 更新于 {updated}</span>}
+    </p>
+    <h1 class="max-w-3xl font-display text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
+      Linux 与传统系统<span class="italic text-accent">知识库</span>
+    </h1>
+    <p class="mt-5 max-w-3xl text-lg leading-relaxed text-muted">
+      独立子知识库，聚焦 Linux 内核、内存、调度与系统可观测性：整理 {topicCount} 篇主题长文、
+      {decks.length} 份共 {deckSlides} 页的单文件 HTML 演示文稿。
+    </p>
+
+    <div class="mt-7 flex flex-wrap gap-3">
+      <a
+        href="#topics"
+        class="rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90"
+      >
+        阅读主题笔记 →
+      </a>
+      {decks[0] && (
+        <a
+          href={decks[0].url}
+          target="_blank"
+          rel="noopener"
+          class="rounded-full border border-line px-5 py-2.5 text-sm font-medium text-ink transition-colors hover:border-accent/40 hover:text-accent"
+        >
+          打开演示文稿 ↗
+        </a>
+      )}
+      <a
+        href="/kb/"
+        class="rounded-full border border-line px-5 py-2.5 text-sm font-medium text-muted transition-colors hover:border-accent/40 hover:text-accent"
+      >
+        ← 知识库总入口
+      </a>
+      <a
+        href="/kb/agent-os/"
+        class="rounded-full border border-line px-5 py-2.5 text-sm font-medium text-muted transition-colors hover:border-accent/40 hover:text-accent"
+      >
+        Agent OS 知识库
+      </a>
+    </div>
+
+    <div class="mt-10 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      {stats.map((s) => (
+        <div class="rounded-2xl border border-line bg-paper-soft px-4 py-4">
+          <div class="font-display text-3xl font-semibold tracking-tight text-accent tabular-nums">{s.n}</div>
+          <div class="mt-1 text-xs text-muted">{s.label}</div>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <!-- 主题笔记 -->
+  <section id="topics" class="mx-auto max-w-6xl px-5 pt-14">
+    <div class="mb-5 flex items-end justify-between gap-4">
+      <div>
+        <h2 class="font-display text-2xl font-semibold tracking-tight">主题笔记</h2>
+        <p class="mt-1 text-sm text-muted">系统与可观测性方向的专题长文，每篇自包含。</p>
+      </div>
+    </div>
+    <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {topics.map((topic, i) => (
+        <a
+          href={systemTopicHref(topic.data.slug)}
+          class="group flex animate-rise flex-col rounded-2xl border border-line bg-paper-soft p-5 transition-all hover:-translate-y-1 hover:border-accent/40 hover:shadow-lg hover:shadow-ink/5"
+          style={{ 'animation-delay': `${i * 0.05}s` }}
+        >
+          {topic.data.track && (
+            <span class="mb-3 w-fit rounded-full bg-accent-soft px-2.5 py-0.5 text-[0.7rem] font-medium text-accent">
+              {topic.data.track}
+            </span>
+          )}
+          <h3 class="font-display text-lg font-semibold leading-snug transition-colors group-hover:text-accent">
+            {topic.data.title}
+          </h3>
+          <p class="mt-2 text-sm leading-relaxed text-muted">{topic.data.description}</p>
+          <span class="mt-4 text-sm text-accent opacity-0 transition-opacity group-hover:opacity-100">阅读笔记 →</span>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <!-- 演示文稿 -->
+  {decks.length > 0 && (
+    <section id="slides" class="mx-auto max-w-6xl px-5 pt-14">
+      <div class="mb-5 flex items-end justify-between gap-4">
+        <div>
+          <h2 class="font-display text-2xl font-semibold tracking-tight">演示文稿</h2>
+          <p class="mt-1 text-sm text-muted">单文件 HTML 演示文稿，离线可用。</p>
+        </div>
+        <a href="/kb/systems/slides/" class="shrink-0 text-sm text-muted transition-colors hover:text-accent">全部演示文稿 →</a>
+      </div>
+      <div class="space-y-5">
+        {decks.map((deck) => (
+          <section class="relative overflow-hidden rounded-3xl border border-[#1e293b] bg-[#05070f] p-7 text-[#e9eefb] sm:p-9">
+            <div
+              class="pointer-events-none absolute inset-0"
+              style="background: radial-gradient(700px 420px at 88% -10%, rgba(34,211,238,.16), transparent 60%), radial-gradient(600px 420px at 5% 115%, rgba(167,139,250,.18), transparent 60%);"
+            >
+            </div>
+            <div class="relative">
+              <p class="text-xs font-medium uppercase tracking-[0.2em] text-[#22d3ee]">Slides · HTML PPT · {deck.slides} 页</p>
+              <h2 class="mt-3 max-w-3xl font-display text-2xl font-semibold leading-snug sm:text-3xl">{deck.title}</h2>
+              <p class="mt-3 max-w-2xl text-sm leading-relaxed text-[#93a2c0]">{deck.summary}</p>
+              <div class="mt-7 flex flex-wrap gap-3">
+                <a
+                  href={deck.url}
+                  target="_blank"
+                  rel="noopener"
+                  class="rounded-full bg-[#22d3ee] px-5 py-2.5 text-sm font-semibold text-[#041016] transition-opacity hover:opacity-90"
+                >
+                  打开 HTML 演示文稿 ↗
+                </a>
+                <a
+                  href="/kb/systems/slides/"
+                  class="rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-[#e9eefb] transition-colors hover:border-[#22d3ee]/60 hover:text-[#22d3ee]"
+                >
+                  查看说明
+                </a>
+              </div>
+            </div>
+          </section>
+        ))}
+      </div>
+    </section>
+  )}
+
+  <!-- 其他入口 -->
+  <section class="mx-auto max-w-6xl px-5 py-14">
+    <h2 class="mb-5 font-display text-2xl font-semibold tracking-tight">其他入口</h2>
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <a href="/kb/" class="group rounded-2xl border border-line p-5 transition-all hover:-translate-y-1 hover:border-accent/40 hover:bg-paper-soft">
+        <h3 class="font-display text-lg font-semibold transition-colors group-hover:text-accent">知识库总入口</h3>
+        <p class="mt-2 text-sm leading-relaxed text-muted">返回公开知识库首页，查看 Agent OS 与系统两个独立子知识库。</p>
+      </a>
+      <a href="/kb/agent-os/" class="group rounded-2xl border border-line p-5 transition-all hover:-translate-y-1 hover:border-accent/40 hover:bg-paper-soft">
+        <h3 class="font-display text-lg font-semibold transition-colors group-hover:text-accent">Agent OS 知识库</h3>
+        <p class="mt-2 text-sm leading-relaxed text-muted">Agent OS / Agent 文件系统 / 执行沙箱 / 推理 OS 兄弟子知识库。</p>
+      </a>
+      <a href="/kb/systems/slides/" class="group rounded-2xl border border-line p-5 transition-all hover:-translate-y-1 hover:border-accent/40 hover:bg-paper-soft">
+        <h3 class="font-display text-lg font-semibold transition-colors group-hover:text-accent">演示文稿库</h3>
+        <p class="mt-2 text-sm leading-relaxed text-muted">HTML PPT 列表与使用说明，单文件离线可看。</p>
+      </a>
+      <a href="/kb/systems/about/" class="group rounded-2xl border border-line p-5 transition-all hover:-translate-y-1 hover:border-accent/40 hover:bg-paper-soft">
+        <h3 class="font-display text-lg font-semibold transition-colors group-hover:text-accent">知识库说明</h3>
+        <p class="mt-2 text-sm leading-relaxed text-muted">子知识库目录结构、阅读路径与维护约定。</p>
+      </a>
+      <a href="/kb/systems/index.json" target="_blank" rel="noopener" class="group rounded-2xl border border-line p-5 transition-all hover:-translate-y-1 hover:border-accent/40 hover:bg-paper-soft">
+        <h3 class="font-display text-lg font-semibold transition-colors group-hover:text-accent">机器可读索引</h3>
+        <p class="mt-2 text-sm leading-relaxed text-muted">/kb/systems/index.json：主题、演示文稿与元数据清单。</p>
+      </a>
+      <a href="/search/" class="group rounded-2xl border border-line p-5 transition-all hover:-translate-y-1 hover:border-accent/40 hover:bg-paper-soft">
+        <h3 class="font-display text-lg font-semibold transition-colors group-hover:text-accent">站内搜索</h3>
+        <p class="mt-2 text-sm leading-relaxed text-muted">全文搜索博客与知识库内容（Pagefind）。</p>
+      </a>
+    </div>
+    <p class="mt-8 text-xs text-faint">
+      子知识库源内容位于本仓库 <code class="font-mono">kb/systems/</code>（笔记）与 <code class="font-mono">public/kb/systems/</code>（演示文稿），
+      由 Astro 直接读取；维护约定见
+      <a href="/kb/systems/about/" class="text-accent hover:underline">知识库说明</a> 与
+      <code class="font-mono">kb/AGENTS.md</code>。
+    </p>
+  </section>
+</Layout>

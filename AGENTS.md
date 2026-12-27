@@ -14,7 +14,7 @@ Commit messages must be written in English.
 
 ## Knowledge Base
 
-The public knowledge base lives in `kb/` (notes) and `public/kb/` (HTML slides and raw research data).
+The public knowledge base lives in `kb/` and `public/kb/` (HTML slides and raw research data), split into two independent sub-knowledge bases: `kb/agent-os/` (+ `public/kb/agent-os/`) and `kb/systems/` (+ `public/kb/systems/`).
 See `kb/AGENTS.md` for conventions; other agents may read and update it directly.
 
 ## Documentation

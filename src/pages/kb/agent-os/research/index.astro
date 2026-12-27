@@ -1,0 +1,86 @@
+---
+import KbLayout from '../../../../layouts/KbLayout.astro';
+import { getKbMeta, formatBytes } from '../../../../lib/kb';
+
+const meta = getKbMeta();
+const files = meta.researchFiles;
+const surveyFiles = files.filter((f) => f.kind === 'survey-html' || f.kind === 'survey-text');
+const metadataFiles = files.filter((f) => f.kind === 'json');
+const readmeFiles = files.filter((f) => f.kind === 'raw-readme');
+const otherFiles = files.filter((f) => !surveyFiles.includes(f) && !metadataFiles.includes(f) && !readmeFiles.includes(f));
+---
+
+<KbLayout
+  title="原始资料"
+  description="知识库原始资料归档：项目 README 快照、综述原文与仓库元数据，全部只读公开。"
+  currentPath="/kb/agent-os/research/"
+  breadcrumb={[{ label: '原始资料' }]}
+>
+  <article>
+    <header class="border-b border-line pb-6">
+      <p class="text-xs font-medium uppercase tracking-[0.2em] text-accent">Research Data</p>
+      <h1 class="mt-3 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">原始资料</h1>
+      <p class="mt-4 text-base leading-relaxed text-muted">
+        共 {files.length} 份只读归档资料，存放在 <code class="font-mono text-sm">public/kb/agent-os/research/data/</code>，站点路径为
+        <code class="font-mono text-sm">/kb/agent-os/research/data/&lt;文件名&gt;</code>。项目 README 内容版权归各自项目所有，仅作调研资料留档。
+      </p>
+    </header>
+
+    {(surveyFiles.length > 0 || metadataFiles.length > 0) && (
+      <section class="mt-8">
+        <h2 class="font-display text-xl font-semibold tracking-tight">综述与元数据</h2>
+        <ul class="mt-4 space-y-3">
+          {[...surveyFiles, ...metadataFiles].map((f) => (
+            <li class="rounded-2xl border border-line bg-paper-soft p-4">
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <a href={f.url} target="_blank" rel="noopener" class="font-medium text-ink transition-colors hover:text-accent">
+                  {f.title || f.name}
+                </a>
+                <span class="font-mono text-xs text-faint">{f.name} · {formatBytes(f.size)}</span>
+              </div>
+              {f.summary && <p class="mt-1 text-sm text-muted">{f.summary}</p>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {readmeFiles.length > 0 && (
+      <section class="mt-10">
+        <h2 class="font-display text-xl font-semibold tracking-tight">项目 README 快照（{readmeFiles.length}）</h2>
+        <div class="mt-4 grid gap-3 sm:grid-cols-2">
+          {readmeFiles.map((f) => (
+            <div class="rounded-2xl border border-line p-4">
+              <div class="flex items-baseline justify-between gap-2">
+                <a href={f.url} target="_blank" rel="noopener" class="text-sm font-medium text-ink transition-colors hover:text-accent">
+                  {f.title}
+                </a>
+                <span class="shrink-0 font-mono text-[0.68rem] text-faint">{formatBytes(f.size)}</span>
+              </div>
+              <p class="mt-1 font-mono text-[0.7rem] text-faint">{f.name}</p>
+              {f.relatedProject && (
+                <a href={f.relatedProject.href} class="mt-2 inline-block text-xs text-accent hover:underline">
+                  对应项目笔记 →
+                </a>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+    )}
+
+    {otherFiles.length > 0 && (
+      <section class="mt-10">
+        <h2 class="font-display text-xl font-semibold tracking-tight">其他资料</h2>
+        <ul class="mt-4 space-y-2">
+          {otherFiles.map((f) => (
+            <li>
+              <a href={f.url} target="_blank" rel="noopener" class="text-sm text-accent hover:underline">{f.name}</a>
+              <span class="ml-2 font-mono text-xs text-faint">{formatBytes(f.size)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+  </article>
+</KbLayout>
